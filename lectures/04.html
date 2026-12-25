@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>04 凸优化、梯度下降与 SGD · 人工智能讲义</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/mathjax-config.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <script src="../assets/nav-data.js"></script>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/app.js"></script>
+  <script defer src="../assets/widgets.js"></script>
+</head>
+<body>
+  <div class="VPDocLayout">
+    <main class="VPDocMain">
+      <div class="VPDocContainer">
+        <div class="content-container">
+          <article class="vp-doc">
+            <div class="lec-kicker">ARTIFICIAL INTELLIGENCE · LECTURE 04</div>
+            <h1>机器学习中的优化算法：梯度下降与 SGD（零基础详讲版）</h1>
+            <p class="lead">
+              机器学习的本质，绝大多数时候都可以归结为一件事：<strong>写一个“衡量预测有多烂”的损失函数 $f(x)$，然后想办法找到让它最小的那个参数 $x^*$</strong>。但现实世界的损失函数动辄有几百万甚至几千亿个参数，不可能像中学数学那样直接“求导等于 0 算出闭式解”。本讲从完全零基础的“蒙眼下山”直觉出发，配合<strong>16 张满宽高清原课件与课堂手写板书</strong>，逐行拆解张思奇老师的每一笔红蓝推导：从为什么沿着负梯度一定能下降、$L$-光滑与 $\mu$-强凸的几何含义，到凸函数 $O(1/T)$ 望远镜求和与强凸线性收敛完整证明，再到 Armijo 回溯线搜索、大数据救星 SGD / Mini-Batch 与 Heavy-Ball 动量加速！
+            </p>
+            <div class="chips">
+              <span class="chip">来源：Lec04-FA26-OPT-ML Annotated.pdf（112 页）</span>
+              <span class="chip">收录 16 张满宽高清原图与板书逐行翻译</span>
+              <span class="chip">1 个交互演示</span>
+              <span class="chip">零基础精读约 65 分钟</span>
+            </div>
+            <div class="ctrl">
+              <button class="btn" id="toggleAllQA" type="button">展开全部答案</button>
+              <span class="ctrl-legend">关联 <strong>HW1 P3–5 &amp; Bonus 1–2</strong> · <strong>期末选择题 #2, #3, #5</strong> · 点击任意大图可进一步全屏放大</span>
+            </div>
+
+            <p><strong>本讲结构</strong> <span class="src">P3–101</span>：① 为什么梯度下降能下山？泰勒展开板书、精确解 vs GD 复杂度与步长的艺术 → ② 给函数“量曲率”：$L$-光滑、下降引理板书证明、$\mu$-强凸与 Hessian 特征值 → ③ GD 收敛速率全证明（凸函数 $O(1/T)$ 望远镜求和三页连证 + 强凸线性收敛全证 + 收敛速率分类）→ ④ 线搜索（Armijo 回溯）、随机梯度下降（SGD / Mini-Batch）与 Heavy-Ball 动量加速。</p>
+
+            <div class="box def">
+              <div class="box-h"><span class="tag">零基础符号速查卡</span><span>读本讲前先认识 6 个“看着吓人、其实超简单”的数学符号</span><span class="src">课前热身</span></div>
+              <ul>
+                <li><strong>梯度 $\nabla f(x)$</strong>：把一元函数导数 $f'(x)$ 推广到多维向量 $x = (x_1, \dots, x_d)^\top$，就是把对每个分量的偏导数竖着排成一列：$\nabla f(x) = \bigl(\frac{\partial f}{\partial x_1}, \dots, \frac{\partial f}{\partial x_d}\bigr)^\top$。几何上，<strong>$\nabla f(x)$ 永远指向函数上升最快的“上坡”方向，而 $-\nabla f(x)$ 指向下降最快的“下坡”方向！</strong></li>
+                <li><strong>内积 $\langle a, b\rangle$（也写 $a^\top b$）</strong>：两个同维向量对应元素相乘再相加，即 $\sum_{i=1}^d a_i b_i$。特别地，$\langle a, a\rangle = \|a\|_2^2$。</li>
+                <li><strong>欧氏范数 $\|v\|_2$（简写 $\|v\|$）</strong>：向量的几何长度，即 $\sqrt{v_1^2 + v_2^2 + \dots + v_d^2}$，所以 $\|v\|^2 = v_1^2 + \dots + v_d^2 \ge 0$。</li>
+                <li><strong>高阶无穷小 $o(\alpha_k)$</strong>：读作“关于 $\alpha_k$ 的小 $o$”，意思是“当 $\alpha_k \to 0$ 时，它比 $\alpha_k$ 本身缩水得还要快得多”（即 $\lim_{\alpha_k\to 0}\frac{o(\alpha_k)}{\alpha_k} = 0$，例如 $\alpha_k^2$ 就是 $o(\alpha_k)$）。</li>
+                <li><strong>海森矩阵（Hessian）$\nabla^2 f(x)$</strong>：多元函数的“二阶导数表”，是一个 $d\times d$ 对称方阵，第 $(i,j)$ 个位置是 $\frac{\partial^2 f}{\partial x_i \partial x_j}$。它刻画了函数在各个方向上弯曲的剧烈程度（<strong>曲率</strong>）。</li>
+                <li><strong>矩阵不等号 $\succeq$ 与 $\preceq$</strong>：写 $A \succeq B$ 并不是说每个元素都更大，而是说矩阵 $A - B$ 是<strong>半正定（PSD）</strong>的，即对任意向量 $v \in \R^d$ 都有 $v^\top(A-B)v \ge 0$（等价于 $A-B$ 的所有特征值都 $\ge 0$）。比如 $\nabla^2 f(x) \succeq \mu I$ 意思就是：$\nabla^2 f(x)$ 的<strong>最小特征值 $\lambda_{\min} \ge \mu$</strong>；$\nabla^2 f(x) \preceq LI$ 意思就是<strong>最大特征值 $\lambda_{\max} \le L$</strong>！</li>
+              </ul>
+            </div>
+
+            <!-- ==================== PART 1 ==================== -->
+            <div class="part-label">PART 1 · 梯度下降的直觉、泰勒证明与步长艺术</div>
+            <h2>4.1 为什么负梯度能下山？为什么不直接算精确解？ <span class="src">P4–17</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：浓雾中蒙眼下山，每一步干两件事</div>
+              <p>想象你被空降到一座被浓雾笼罩的山坡上（位置 $x_k$，海拔就是损失函数值 $f(x_k)$），目标是用最快速度走到山谷最低点。因为大雾看不见远处，你只能用脚感受脚下哪边最陡：</p>
+              <ol>
+                <li><strong>找方向</strong>：算出当前位置的梯度 $\nabla f(x_k)$（最陡上坡方向），然后<strong>反着走</strong>（$-\nabla f(x_k)$，最陡下坡方向）；</li>
+                <li><strong>迈步子</strong>：决定迈多大一步——这个步伐大小就是<strong>步长 / 学习率（Step Size / Learning Rate）</strong> $\alpha_k &gt; 0$（有时也记作 $\eta_k$）。</li>
+              </ol>
+              <p>合起来就是整个机器学习界最重要的一行迭代公式——<strong>梯度下降（Gradient Descent, GD）</strong>：</p>
+              $$x_{k+1} = x_k - \alpha_k \nabla f(x_k).$$
+              <p>一旦走到平地 $\nabla f(x_k) = 0$，就有 $x_{k+1} = x_k$，算法自动停下（称为<strong>不动点分析</strong>）。那么只要还没走到平地（$\nabla f(x_k) \ne 0$），我们怎么从数学上<strong>严格证明</strong>迈出这一步后海拔真的变低了呢？来看张老师的第一页满幅手写板书！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec04/p006.png" alt="泰勒展开证明梯度下降单调下降课堂板书" loading="lazy">
+              <figcaption><strong>图 1：课堂板书——用一阶泰勒展开严格证明“步长充分小时，梯度下降必然严格降低函数值”</strong> <span class="src">P6</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 1：为什么 $f(x_{k+1}) &lt; f(x_k)$？）</div>
+              <ol>
+                <li><strong>第一行红笔 + 蓝框（目标与展开点）</strong>：我们想算下一步的函数值 $f(x_{k+1}) = f\bigl(x_k - \alpha_k \nabla f(x_k)\bigr)$。老师在右边用蓝箭头标注了 <code>expand @ x_k</code>，意思是在当前点 $x_k$ 处做一阶<strong>泰勒展开</strong>：$f(y) = f(x_k) + \langle \nabla f(x_k),\, y - x_k\rangle + o(\|y - x_k\|)$。</li>
+                <li><strong>第二行蓝笔 + 两条黑斜杠（代入位移 $y - x_k$）</strong>：把 $y = x_k - \alpha_k \nabla f(x_k)$ 代入，位移 $y - x_k = \cancel{x_k} - \alpha_k \nabla f(x_k) - \cancel{x_k}$。老师用两条干净的黑斜杠划掉一正一负两个 $x_k$，正下方写下化简结果 $-\alpha_k \nabla f(x_k)$！同时高阶余项变成 $o\bigl(\|\alpha_k \nabla f(x_k)\|\bigr)$。</li>
+                <li><strong>第三行蓝笔 + 灰圈（化简内积与余项）</strong>：把 $-\alpha_k$ 提到内积外面，剩下 $\langle \nabla f(x_k), \nabla f(x_k)\rangle = \|\nabla f(x_k)\|^2$；而因为当前点 $x_k$ 固定，$\|\nabla f(x_k)\|$ 是个常数，所以 $o(\|\alpha_k \nabla f(x_k)\|)$ 可以简写成灰圈里的 $o(\alpha_k)$：
+                  $$f(x_{k+1}) = f(x_k) - \alpha_k \|\nabla f(x_k)\|^2 + o(\alpha_k).$$</li>
+                <li><strong>第四行黑笔 + 右侧灰框 <code>α_k small enough</code>（关键放缩！）</strong>：看这一行最精妙的一步——因为 $o(\alpha_k)$ 比 $\alpha_k$ 小得多，只要步长 $\alpha_k$ 选得<strong>足够小</strong>，那个讨厌的高阶尾巴 $o(\alpha_k)$ 的大小连主下降项的<strong>一半</strong>都赶不上，即 $o(\alpha_k) \le +\frac{\alpha_k}{2}\|\nabla f(x_k)\|^2$！代入第三行一加减：
+                  $$-\alpha_k \|\nabla f(x_k)\|^2 + \frac{\alpha_k}{2}\|\nabla f(x_k)\|^2 = -\frac{\alpha_k}{2}\|\nabla f(x_k)\|^2 \implies f(x_{k+1}) \le f(x_k) - \frac{\alpha_k}{2}\|\nabla f(x_k)\|^2.$$</li>
+                <li><strong>第五行黑笔结论</strong>：只要当前不是平地（$\|\nabla f(x_k)\|^2 &gt; 0$）且 $\alpha_k &gt; 0$，右边减去了一个严格正数，因此必然有 $\therefore\; f(x_{k+1}) &lt; f(x_k)$！</li>
+              </ol>
+            </div>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：既然线性回归有公式解 $w^* = (XX^\top)^{-1}XY$，为什么还要一步一步走 GD？</div>
+              <p>就像搬砖：如果只有 10 块砖，开大吊车一次性吊过去（<strong>精确解</strong>）看似省事；但如果要给 10 万个特征求逆矩阵（维度 $d = 10^5$），求逆的计算量是 $d^3 = 10^{15}$ 次运算，普通电脑算到天荒地老内存也爆了！而梯度下降每一步只需算简单的矩阵乘向量，完全不用求逆！来看张老师在图 2 上亲手算的复杂度大账。</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec04/p011.png" alt="精确解与梯度下降计算复杂度对比课堂板书" loading="lazy">
+              <figcaption><strong>图 2：课堂板书——线性回归精确解 $O(nd^2 + d^3)$ vs 梯度下降 $O(ndT)$ 逐项复杂度拆解</strong> <span class="src">P9</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 2：大 $O$ 复杂度怎么算出来的？）</div>
+              <ol>
+                <li><strong>先看右侧红笔维度约定</strong>：这里课件把每个样本竖着排成列（加了偏置维 $1$），所以数据矩阵 $X \in \R^{(d+1)\times n}$（为了算量级，把 $d+1$ 简记为 $d$），标签 $Y \in \R^n$，于是 $XX^\top \in \R^{(d+1)\times(d+1)}$，$XY \in \R^{d+1}$。</li>
+                <li><strong>第一行红笔拆解精确解 $w^* = (XX^\top)^{-1}XY$ 的四步开销</strong>（对照下方表格红圈：两个 $n\times m$ 与 $m\times p$ 矩阵相乘需 $O(nmp)$；$d\times d$ 矩阵用高斯-约当消元求逆需 $O(d^3)$，即使最快的理论算法 Coppersmith-Winograd 也要 $O(d^{2.376})$）：
+                  <ul>
+                    <li>算 $XX^\top$（$d\times n$ 乘 $n\times d$）：耗时 $O(nd^2)$；</li>
+                    <li>求 $(XX^\top)^{-1}$（$d\times d$ 矩阵求逆）：耗时 $O(d^3)$；</li>
+                    <li>算红框 $XY$（$d\times n$ 乘 $n\times 1$）：耗时 $O(nd)$；</li>
+                    <li>最后把逆矩阵与向量 $XY$ 相乘（$d\times d$ 乘 $d\times 1$）：耗时 $O(d^2)$。</li>
+                  </ul>
+                  把四项加起来取最高阶主导项，就是黄色高亮的 <strong>$O(nd^2 + d^3)$</strong>！</li>
+                <li><strong>再看蓝色高亮的 GD 总开销 $O(ndT)$</strong>：每一步算梯度 $\nabla f(w) = X(X^\top w - Y)$，只需要两次矩阵乘向量（先算 $X^\top w$ 花 $O(nd)$，再左乘 $X$ 花 $O(nd)$），单步仅 $O(nd)$！跑 $T$ 步总计 <strong>$O(ndT)$</strong>。</li>
+                <li><strong>看中间黑笔 1–2–3 选型口诀</strong>：比较 $O(nd^2+d^3)$ 和 $O(ndT)$，老师总结了三条工程黄金法则：
+                  <ul>
+                    <li><code>① T small → GD</code>：当迭代步数 $T$ 远小于特征维数 $d$ 时，GD 完胜；</li>
+                    <li><code>② d large → GD</code>：当特征维数 $d$ 非常大时（$d^2, d^3$ 爆炸），必须用 GD；</li>
+                    <li><code>③ exact sol 精确</code>：如果 $d$ 很小（例如几百维以内）且可逆，精确解一步到位无误差。</li>
+                  </ul>
+                </li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec04/p017.png" alt="Art in Optimization 学习率过大振荡与过小蜗行对比" loading="lazy">
+              <figcaption><strong>图 3：优化的艺术（Art in Optimization）——步长（learning rate）太大来回弹跳，太小寸步难行</strong> <span class="src">P13</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 3）：</strong>先看右上角的 PyTorch 真实训练代码，老师特意用红圈标出 <code>SGD</code>（写成 <code>GD</code>）并用红框标出 <code>lr=0.1</code> 写下 <code>learning rate</code>——代码里的 <code>lr</code> 就是我们公式里的步长 $\alpha_k$！再看下面两幅抛物线轨迹图：
+              <ul>
+                <li><strong>左图（步长太大）</strong>：从左侧出发一步跨过了谷底冲到右坡，下一回合又从右坡跨回左坡，像乒乓球一样在谷壁两边剧烈<strong>震荡（Oscillation）</strong>，甚至如果步长再大一点就会越弹越高彻底<strong>发散爆炸</strong>！</li>
+                <li><strong>右图（步长太小）</strong>：虽然稳稳当当顺着右坡往下滑，但每一步只挪动了指甲盖那么一点距离，迭代上百次还在半山腰打转。</li>
+              </ul>
+              <p>这就逼着我们必须超越图 1 那个模糊的“$\alpha_k$ 充分小”——我们需要一个<strong>能定量算出安全步长上限的数学工具</strong>，它就是马上登场的 <strong>$L$-光滑</strong>与<strong>$\mu$-强凸</strong>！</p>
+            </div>
+
+            <!-- ==================== PART 2 ==================== -->
+            <div class="part-label">PART 2 · 给函数“量曲率”：L-光滑、μ-强凸与 HESSIAN</div>
+            <h2>4.2 用两只抛物线夹住任意函数：$L$-光滑与 $\mu$-强凸 <span class="src">P14–26</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：为什么步长能不能迈大，取决于“坡度变得有多快”？</div>
+              <p>想象你在下坡，但你只能根据<strong>当前脚下的坡度</strong>来估算前面几十米的路况：</p>
+              <ul>
+                <li>如果这条路是缓坡变化（比如大草原，坡度变化很温和），你大胆迈出 10 米也没事——这就是<strong>$L$-光滑（Lipschitz Smooth）</strong>：$L$ 越小，坡度变化越平缓，你允许迈的步子（$1/L$）就越大！</li>
+                <li>反过来，如果地形是个极其平坦的“平底锅”（走很远坡度也没怎么变大，快到谷底时几乎没坡度推着你走），你就滑得很慢；如果地形像个“深口圆碗”（离碗底越远坡度越陡），你就滑得飞快——刻画“至少有多弯、绝不会太平坦”的下界常数就是<strong>$\mu$-强凸（$\mu$-Strongly Convex）</strong>！</li>
+              </ul>
+              <p>数学上，我们要求梯度本身的变化速度不超过 $L$ 倍的位移距离：$\|\nabla f(x) - \nabla f(y)\|_2 \le L \|x - y\|_2$（这就是 <strong>$L$-Lipschitz 光滑</strong>的定义）。由这一条简单的定义，就能推出整个优化界最核心的武器——<strong>下降引理（Descent Lemma）</strong>！跟着老师的手写板书零跳跃走一遍它的积分证明！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec04/p021.png" alt="L-光滑推导下降引理的完整微积分板书证明" loading="lazy">
+              <figcaption><strong>图 4：课堂板书——从 $L$-光滑定义出发，五步严格证明“下降引理（二次上界）”</strong> <span class="src">P15</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 4：下降引理的完整积分证明）</div>
+              <ol>
+                <li><strong>第一行蓝笔（多元微积分基本定理）</strong>：把从点 $x$ 走到点 $y$ 的直线段写成参数方程 $x + t(y-x)$（$t$ 从 $0$ 变到 $1$）。函数总变化量 $f(y) - f(x)$ 等于沿途每一点的方向导数从 $0$ 积到 $1$，因此：
+                  $$f(y) = f(x) + \int_0^1 \bigl\langle \nabla f\bigl(x + t(y-x)\bigr),\, y-x \bigr\rangle\,dt.$$</li>
+                <li><strong>第二行蓝笔 + 红笔（经典“加一项减一项”技巧 <code>± ∇f(x)</code>）</strong>：看老师在第一行红字写下的 <code>± ∇f(x)</code>！我们强行在积分号里加上 $\nabla f(x)$ 再减去 $\nabla f(x)$：
+                  <ul>
+                    <li>加出来的 $\int_0^1 \langle \nabla f(x), y-x\rangle dt$ 与 $t$ 无关，直接提出积分号变成 $\langle \nabla f(x), y-x\rangle$（即红波浪线标出的一阶切线项）；</li>
+                    <li>剩下的部分拼在一起，变成右边红笔写的 $\int_0^1 \langle \nabla f(x + t(y-x)) - \nabla f(x),\, y-x\rangle dt$。</li>
+                  </ul>
+                </li>
+                <li><strong>第三行红笔（套用柯西-施瓦茨不等式）</strong>：看右侧黑字标注 <code>&lt;a, b&gt; ≤ ||a||·||b||</code>！对内积直接放大为两个向量长度的乘积：
+                  $$f(y) \le f(x) + \langle \nabla f(x), y-x\rangle + \int_0^1 \bigl\|\nabla f\bigl(x + t(y-x)\bigr) - \nabla f(x)\bigr\| \cdot \|y-x\|\,dt.$$
+                  （注意老师用两个向下的黑箭头偷了个懒，表示 $\langle \nabla f(x), y-x\rangle$ 原封不动往下抄！）</li>
+                <li><strong>第四行黑笔（套用 $L$-光滑定义 + 黄色高亮 <code>t</code>）</strong>：对黑色波浪线那一项使用 $L$-光滑条件 $\|\nabla f(u) - \nabla f(v)\| \le L\|u-v\|$，其中 $u = x + t(y-x),\; v = x$，两者相减里面的 $x$ 直接抵消（老师画了两条黑斜杠划掉 $x$ 和 $-x$！），剩下 $L\|t(y-x)\| = L\cdot t\|y-x\|$（因为 $t \in [0,1] \ge 0$）。再乘上后面的 $\|y-x\|$，正好凑出平方 $\|y-x\|^2$：
+                  $$\le f(x) + \langle \nabla f(x), y-x\rangle + \int_0^1 L\cdot t\|y-x\|^2\,dt.$$</li>
+                <li><strong>第五行灰框（算完最简单的一次积分 $\int_0^1 t\,dt = \frac{1}{2}$！）</strong>：右边被划掉的草稿就是 $\int_0^1 t\,dt = \left.\frac{1}{2}t^2\right|_0^1 = \frac{1}{2}$！于是立得大名鼎鼎的<strong>下降引理（Descent Lemma）</strong>：
+                  $$f(y) \le f(x) + \langle \nabla f(x), y-x\rangle + \frac{L}{2}\|y-x\|^2.$$</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec04/p022.png" alt="L-光滑二次上界包络与凸函数切线下界图" loading="lazy">
+              <figcaption><strong>图 5：$L$-光滑的几何直觉——开口曲率为 $L$ 的虚线抛物线永远罩在真实函数 $f(y)$ 上方</strong> <span class="src">P16</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 5）：</strong>紧盯竖直线 $y$ 上的三个黑点，从下往上依次读懂它们的几何意义：
+              <ul>
+                <li><strong>最下面的黑点</strong> $f(x) + \nabla f(x)^\top(y-x)$：是在红点 $x$ 处画出的<strong>切线</strong>。看老师手写的红字 $f(y) \ge f(x) + \langle \nabla f(x), y-x\rangle$——对于<strong>凸函数</strong>，切线永远垫在真实曲线下方！</li>
+                <li><strong>中间的黑点</strong> $f(y)$：真实函数值。</li>
+                <li><strong>最上面的黑点</strong> $f(x) + \nabla f(x)^\top(y-x) + \frac{L}{2}\|x-y\|^2$（红波浪线标出）：在切线的基础上额外加上一个曲率为 $L$ 的二次项，画出的虚线抛物线在 $x$ 处与 $f$ 相切且<strong>全局永远罩在真实函数上方</strong>！既然我们不知道复杂函数 $f$ 长什么样，只要每次去找这只“头上罩着的简单抛物线”的最低点，就能稳稳保证真实函数也跟着往下掉——这正是梯度下降 $\eta = 1/L$ 的几何本质！</li>
+              </ul>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec04/p030.png" alt="强凸二次下界与光滑二次上界夹逼一般函数图" loading="lazy">
+              <figcaption><strong>图 6：更精细的夹逼刻画——上方的 $L$-光滑抛物线与下方的 $\mu$-强凸抛物线把一般函数 $f$ 牢牢夹在中间</strong> <span class="src">P21</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 6）：</strong>看老师用蓝笔写的绝妙总结 <code>f general → 2 quadratics</code>（把一个任意复杂的一般函数 $f$，用<strong>两只二次抛物线</strong>一上一下夹起来逼近！）：
+              <ul>
+                <li>红色直线依然是普通凸函数的切线下界；</li>
+                <li>下方虚线抛物线是<strong>$\mu$-强凸</strong>给出的二次下界：$f(y) \ge f(x) + \nabla f(x)^\top(y-x) + \frac{\mu}{2}\|x-y\|^2$，它比单纯的直线切线翘得更高、贴得更紧，强迫函数至少像曲率为 $\mu$ 的碗那样往上弯，从而保证<strong>全局唯一极小值存在</strong>；</li>
+                <li>上方虚线抛物线是<strong>$L$-光滑</strong>给出的二次上界。这两只抛物线开口胖瘦的比值 $\kappa = L/\mu \ge 1$ 叫<strong>条件数（Condition Number）</strong>：如果 $L$ 和 $\mu$ 非常接近（$\kappa \approx 1$），上下两条虚线几乎贴成一条，函数就跟标准圆碗一样好优化；如果 $\kappa$ 极大，函数就像一条极其扁长的狭缝峡谷，梯度下降就会走得很费劲！</li>
+              </ul>
+            </div>
+
+            <div class="box def">
+              <div class="box-h"><span class="tag">核心定义与二阶判据</span><span>凸性、$L$-光滑、$\mu$-强凸与条件数 $\kappa$ 全对照</span><span class="src">P14–26, HW1 P3</span></div>
+              <ul>
+                <li><strong>凸函数（Convex）</strong>：一阶 $f(y) \ge f(x) + \nabla f(x)^\top(y-x)$ $\iff$ 二阶 $\nabla^2 f(x) \succeq 0$（所有特征值 $\ge 0$）。</li>
+                <li><strong>$L$-光滑（$L$-Smooth）</strong>：梯度 Lipschitz $\|\nabla f(x)-\nabla f(y)\| \le L\|x-y\|$ $\implies$ 下降引理 $f(y) \le f(x)+\nabla f(x)^\top(y-x)+\frac{L}{2}\|y-x\|^2$ $\iff$ 二阶 $\nabla^2 f(x) \preceq LI$（即最大特征值 $\lambda_{\max}(\nabla^2 f) \le L$）。<em>注意：若 $f$ 是 $2$-光滑的，那它自动也是 $5$-光滑、$100$-光滑的，因为更大的上界永远成立！</em></li>
+                <li><strong>$\mu$-强凸（$\mu$-Strongly Convex，$\mu &gt; 0$）</strong>：$g(x)=f(x)-\frac{\mu}{2}\|x\|^2$ 为凸函数 $\iff$ $f(y) \ge f(x)+\nabla f(x)^\top(y-x)+\frac{\mu}{2}\|y-x\|^2$ $\iff$ 二阶 $\nabla^2 f(x) \succeq \mu I$（最小特征值 $\lambda_{\min}(\nabla^2 f) \ge \mu$）。必满足 $0 &lt; \mu \le L$，定义<strong>条件数</strong> $\kappa := L/\mu \ge 1$。</li>
+                <li><strong>高频考题避坑（严格凸 vs 强凸）</strong> <span class="src">P23</span>：$\nabla^2 f(x) \succ 0$ 是严格凸的<strong>充分非必要</strong>条件！经典反例：$f(x)=x^4$ 是严格凸函数，但在 $x=0$ 处二阶导 $f''(0)=0$，因此找不到任何 $\mu &gt; 0$ 满足 $f''(x) \ge \mu$——它是<strong>严格凸但非强凸</strong>。记住包含链：<strong>强凸 $\subsetneq$ 严格凸 $\subsetneq$ 普通凸</strong>！</li>
+              </ul>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec04/p035.png" alt="二次函数 Hessian 特征值与凸性曲率几何直观课堂板书" loading="lazy">
+              <figcaption><strong>图 7：课堂板书——用五种二维二次曲面 $f(x) = x^\top Q x$ 彻底看懂 Hessian 特征值、光滑性与强凸性</strong> <span class="src">P26</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 7：手算 $f(x) = x^\top Q x$ 的 $L$ 与 $\mu$）</div>
+              <p>对于二次型 $f(x) = x^\top Q x$（红框标出，其中 $Q$ 是对称矩阵），老师在左上角红笔写出了最容易漏掉系数 <code>2</code> 的黄金公式：<strong>$\nabla^2 f(x) = 2Q$</strong>（类比一元函数 $(ax^2)'' = 2a$！）。下面逐一对照老师在图上批注的案例：</p>
+              <ol>
+                <li><strong>左上角圆碗 $Q = \operatorname{diag}\{1, 1\}$（红圈标出）</strong>：$\nabla^2 f = 2Q = \operatorname{diag}\{2, 2\}$，所以两个特征值 $\lambda_1 = \lambda_2 = 2$。
+                  <ul>
+                    <li>最大特征值 $\lambda_{\max} = 2 \implies$ 它是 <strong><code>2-Smooth</code></strong>；</li>
+                    <li>最小特征值 $\lambda_{\min} = 2 &gt; 0 \implies$ 它同时是 <strong><code>2-strongly convex</code></strong>（条件数 $\kappa = 2/2 = 1$，最完美的圆碗！）。</li>
+                  </ul>
+                </li>
+                <li><strong>中上方水槽 $Q = \operatorname{diag}\{0, 1\}$（红圈 + 蓝箭头指向右上角板书）</strong>：$f(x_1, x_2) = x_2^2$，沿 $x_2$ 方向呈红色 U 型弯曲、沿 $x_1$ 方向是一条完全平直的槽！此时 $\nabla^2 f = \operatorname{diag}\{0, 2\}$，特征值 $\lambda_1 = 0,\; \lambda_2 = 2$：
+                  <ul>
+                    <li>所有特征值 $\ge 0 \implies$ 它是 <strong><code>convex</code></strong>（凸函数）；</li>
+                    <li>但最小特征值 $\lambda_{\min} = 0$，找不到任何 $\mu &gt; 0$ 满足 $\lambda_{\min} \ge \mu \implies$ <strong>不是强凸</strong>（看老师用蓝叉划掉了 <code>SC</code>！）；</li>
+                    <li>最大特征值 $\lambda_{\max} = 2 \implies$ 它是 <strong><code>2-smooth</code></strong>，老师紧接着用红笔补了一句 <strong><code>5-smooth</code></strong>——故意提醒你：只要 $L \ge \lambda_{\max}=2$，说它 $5$-光滑、$10$-光滑全都是对的（只是 $L=2$ 是最紧的常数）！</li>
+                  </ul>
+                </li>
+                <li><strong>右上角马鞍 $Q = \operatorname{diag}\{1, -1\}$</strong>：特征值一正一负（$+2$ 和 $-2$），沿一个方向向上翘、沿另一个方向向下弯，既不凸也不凹（<code>neither convex nor concave</code>），这就是深度学习里鼎鼎大名的<strong>鞍点（Saddle Point）</strong>！下排两个倒扣的碗和倒扣的水槽则分别是严格凹（特征值全负）与凹函数（特征值 $\le 0$）。</li>
+              </ol>
+            </div>
+
+            <!-- ==================== PART 3 ==================== -->
+            <div class="part-label">PART 3 · 梯度下降收敛速率完整板书证明</div>
+            <h2>4.3 凸函数 $O(1/T)$ 望远镜求和与强凸线性收敛全推导 <span class="src">P17–29, HW1 P5</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：怎么证明“跑 $T$ 步之后，误差一定小于多少”？</div>
+              <p>有了下降引理，我们先看看 GD 单步能降多少：把 $x_{k+1} = x_k - \eta \nabla f(x_k)$ 代入 $f(y) \le f(x) + \langle\nabla f(x), y-x\rangle + \frac{L}{2}\|y-x\|^2$，立得：</p>
+              $$f(x_{k+1}) \le f(x_k) - \eta\|\nabla f(x_k)\|^2 + \frac{L\eta^2}{2}\|\nabla f(x_k)\|^2 = f(x_k) - \eta\Bigl(1 - \frac{L\eta}{2}\Bigr)\|\nabla f(x_k)\|^2.$$
+              <p>看括号里的 $1 - \frac{L\eta}{2}$：只要 $0 &lt; \eta &lt; \frac{2}{L}$，括号就大于 0，函数值一定严格下降！当步长恰好取抛物线顶点 <strong>$\eta = \frac{1}{L}$</strong> 时，括号乘 $\eta$ 达到最大值 $\frac{1}{2L}$，每步下降最有保障：</p>
+              $$f(x_{k+1}) \le f(x_k) - \frac{1}{2L}\|\nabla f(x_k)\|^2.$$
+              <p>接下来我们要把“单步下降”串成“跑 $T$ 步的总账”。这中间用到一个宛如多米诺骨牌般爽快的代数绝技——<strong>望远镜求和（Telescoping Sum）</strong>：如果能凑出 $(a_0 - a_1) + (a_1 - a_2) + \dots + (a_{T-1} - a_T)$，中间的 $-a_1+a_1,\; -a_2+a_2$ 就会像伸缩望远镜一样咔咔折叠抵消，最后只剩下头尾两项 $a_0 - a_T$！下面紧跟张老师的<strong>三页连续板书（图 8–10）</strong>，把凸光滑 GD 的 $O(1/T)$ 证明彻底吃透！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec04/p025.png" alt="凸光滑 GD 收敛证明第一步：建立距离递推不等式板书" loading="lazy">
+              <figcaption><strong>图 8：课堂板书（凸光滑证明 1/3）——结合 $L$-光滑与凸性，消掉中间项 $f(x_k)$！</strong> <span class="src">P18 上</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 8：粉绿双色高亮的神奇抵消！）</div>
+              <ol>
+                <li><strong>上半部分（蓝笔 <code>L-s def.</code> 推单调下降）</strong>：取固定步长 $\eta = \frac{1}{L}$，即 $x_{k+1} - x_k = -\frac{1}{L}\nabla f(x_k)$（右侧蓝框）。代入下降引理得到：
+                  $$f(x_{k+1}) \le f(x_k) - \frac{1}{2L}\|\nabla f(x_k)\|^2.$$
+                  这立刻给出两条宝贵武器：① 蓝色方框 <code>单调 ↓ {f(x_k)}</code>——函数值一步比一步低；② 把上式两边同乘 $\frac{2}{L}$ 移项，得到右侧黑框（以及底部<strong>粉红高亮</strong>）：
+                  $$\colorbox{#ffb8ec}{$\frac{1}{L^2}\|\nabla f(x_k)\|^2 \le \frac{2}{L}\bigl(f(x_k) - f(x_{k+1})\bigr)$}.$$</li>
+                <li><strong>下半部分第一行红笔（<code>Convexity</code> 凸性不等式）</strong>：由凸性切线在函数下方，$f(x^*) \ge f(x_k) + \langle\nabla f(x_k), x^* - x_k\rangle$。移项即得<strong>草绿高亮</strong>：
+                  $$\colorbox{#a8f5b8}{$\langle\nabla f(x_k),\, x^* - x_k\rangle \le f(x^*) - f(x_k)$}.$$</li>
+                <li><strong>下半部分黑笔（展开下一步到最优点的距离平方 $\|x_{k+1} - x^*\|^2$）</strong>：把 $x_{k+1} = x_k - \frac{1}{L}\nabla f(x_k)$ 代入，用完全平方公式 $\|a - b\|^2 = \|a\|^2 - 2\langle a, b\rangle + \|b\|^2$ 展开（注意老师把 $-2\langle x_k - x^*, \frac{1}{L}\nabla f\rangle$ 翻成 $+ \frac{2}{L}\langle \nabla f(x_k), x^* - x_k\rangle$，所以把原本写的 $x_k - x^*$ 划掉改成了 $x^* - x_k$）：
+                  $$\|x_{k+1} - x^*\|^2 = \|x_k - x^*\|^2 + \frac{2}{L}\colorbox{#a8f5b8}{$\langle \nabla f(x_k),\, x^* - x_k\rangle$} + \colorbox{#ffb8ec}{$\frac{1}{L^2}\|\nabla f(x_k)\|^2$}.$$</li>
+                <li><strong>最后一行红笔（绿色代入绿色、粉红代入粉红，神来之笔出现！）</strong>：
+                  $$\|x_{k+1} - x^*\|^2 \le \|x_k - x^*\|^2 + \frac{2}{L}\bigl(f(x^*) - \cancel{f(x_k)}\bigr) + \frac{2}{L}\bigl(\cancel{f(x_k)} - f(x_{k+1})\bigr).$$
+                  看老师用两条畅快的蓝斜线划掉了 $-f(x_k)$ 和 $+f(x_k)$！合起来只剩下干干净净的 $\frac{2}{L}\bigl(f(x^*) - f(x_{k+1})\bigr)$！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec04/p026.png" alt="凸光滑 GD 收敛证明第二步：移项与望远镜累加板书" loading="lazy">
+              <figcaption><strong>图 9：课堂板书（凸光滑证明 2/3）——移项配成“相邻距离差”，红斜杠一路望远镜抵消！</strong> <span class="src">P18 中</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 9：<code>累加 / telescope</code> 望远镜求和）</div>
+              <ol>
+                <li><strong>第一行到第二行（红箭头互换位置）</strong>：接上图结果 $\|x_{k+1}-x^*\|^2 \le \|x_k-x^*\|^2 + \frac{2}{L}(f(x^*)-f(x_{k+1}))$。老师画了一个大红双箭头，把左边的 $\|x_{k+1}-x^*\|^2$ 和右边的 $\frac{2}{L}(f(x^*)-f(x_{k+1}))$ 移项互换，再两边同乘 $\frac{L}{2}$，立得核心单步界：
+                  $$f(x_{k+1}) - f(x^*) \le \frac{L}{2}\Bigl(\|x_k - x^*\|^2 - \|x_{k+1} - x^*\|^2\Bigr).$$</li>
+                <li><strong>把下标从 $T-1$ 一直写到 $0$（图中从上往下排开）</strong>：
+                  <ul>
+                    <li>最后一步：$f(x_{k+1}) - f(x^*) \le \frac{L}{2}(\|x_k - x^*\|^2 - \|x_{k+1} - x^*\|^2)$；</li>
+                    <li>前一步：$f(x_k) - f(x^*) \le \frac{L}{2}(\|x_{k-1} - x^*\|^2 - \|x_k - x^*\|^2)$；</li>
+                    <li>……一直排到第一步：$f(x_1) - f(x^*) \le \frac{L}{2}(\|x_0 - x^*\|^2 - \|x_1 - x^*\|^2)$。</li>
+                  </ul>
+                </li>
+                <li><strong>看左下角 <code>累加 / telescope</code> 和右边斜着划掉的红杠</strong>：把这 $T$ 条不等式左右两边竖着全部相加！右边的 $+\|x_k-x^*\|^2$ 和下一行的 $-\|x_k-x^*\|^2$ 正负抵消……一直消到最后，只留下第一项 $+\|x_0 - x^*\|^2$ 和最末项 $-\|x_T - x^*\|^2$！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec04/p027.png" alt="凸光滑 GD 收敛证明第三步：利用单调性导出 O(1/T) 收敛界板书" loading="lazy">
+              <figcaption><strong>图 10：课堂板书（凸光滑证明 3/3）——丢掉负项、利用单调性放大左边，完美收官 Q.E.D.!</strong> <span class="src">P18 下</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 10：最后三行定乾坤）</div>
+              <ol>
+                <li><strong>第一行红笔（telescope 累加结果 + 划掉负项）</strong>：
+                  $$\sum_{k=1}^T \bigl[f(x_k) - f(x^*)\bigr] \le \frac{L}{2}\Bigl(\|x_0 - x^*\|^2 - \cancel{\|x_T - x^*\|^2}\Bigr) \le \frac{L}{2}\|x_0 - x^*\|^2.$$
+                  为什么老师可以直接把 $-\|x_T - x^*\|^2$ 划掉？因为平方长度永远 $\ge 0$，减去一个非负数只会让式子更小，扔掉它不等号 $\le$ 依然稳稳成立！</li>
+                <li><strong>第二行红笔（对左边 <code>LHS</code> 用单调下降放缩）</strong>：前面图 8 已经证明了 $f(x_1) \ge f(x_2) \ge \dots \ge f(x_T)$，所以求和号里的每一项都 $\ge$ 最后一步的 $f(x_T) - f(x^*)$！一共 $T$ 项相加：
+                  $$\text{LHS} = \sum_{k=1}^T \bigl[f(x_k) - f(x^*)\bigr] \ge \sum_{k=1}^T \bigl[f(x_T) - f(x^*)\bigr] = T\cdot\bigl(f(x_T) - f(x^*)\bigr).$$</li>
+                <li><strong>第三行蓝笔（两边同除以 $T$，画上证毕小方框 $\square$！）</strong>：
+                  $$f(x_T) - f(x^*) \le \frac{L\|x_0 - x^*\|^2}{2T} = O\!\left(\frac{1}{T}\right)!$$
+                  这就意味着：对普通凸光滑函数，想要误差 $\le \epsilon$，需要迭代 $T = O(1/\epsilon)$ 步。</li>
+              </ol>
+            </div>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：如果函数还是 $\mu$-强凸的，为什么速度会瞬间从“蜗牛 $O(1/T)$”进化成“指数火箭”？</div>
+              <p>因为普通凸函数允许谷底附近“很平”，越靠近谷底坡度越小、走得越慢；而 $\mu$-强凸函数强制规定谷底像深碗一样有底气，哪怕离谷底很近，碗壁依然有足够的斜率推你一把！结果就是<strong>每走一步，你离最优点的距离平方都固定打一个小于 1 的折扣 $(1 - \mu/L)$</strong>！来看张老师在图 11 上的四行满分强凸证明！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec04/p039.png" alt="强凸光滑函数 GD 线性收敛完整课堂板书证明" loading="lazy">
+              <figcaption><strong>图 11：课堂板书——$\mu$-强凸 + $L$-光滑下 GD 线性收敛 $\|x_{k+1}-x^*\|^2 \le (1-\frac{\mu}{L})\|x_k-x^*\|^2$ 全证明</strong> <span class="src">P28</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 11：绿黄双色代入 + 步长 $\alpha = 1/L$ 精准消项！）</div>
+              <ol>
+                <li><strong>第 1–2 行红笔（老套路展开距离平方）</strong>：先留着一般步长 $\alpha$ 不急着代入，展开 $\|x_{k+1} - x^*\|^2 = \|x_k - \alpha\nabla f(x_k) - x^*\|^2$：
+                  $$\|x_{k+1} - x^*\|^2 = \|x_k - x^*\|^2 - 2\alpha\colorbox{#fff3a8}{$\langle \nabla f(x_k),\, x_k - x^*\rangle$} + \alpha^2\colorbox{#a8f5b8}{$\|\nabla f(x_k)\|^2$}.$$</li>
+                <li><strong>中间蓝框（亮出 <code>L-S</code> 绿色武器与 <code>μ-SC</code> 黄色武器）</strong>：
+                  <ul>
+                    <li><strong><code>L-S</code>（绿色）</strong>：由下降引理及 $f(x_{k+1}) \ge f(x^*)$（因为 $x^*$ 是全局最小值！），有：
+                      $$\frac{1}{2L}\|\nabla f(x_k)\|^2 \le f(x_k) - f(x_{k+1}) \le f(x_k) - f(x^*) \implies \colorbox{#a8f5b8}{$\|\nabla f(x_k)\|^2 \le 2L\bigl[f(x_k) - f(x^*)\bigr]$}.$$</li>
+                    <li><strong><code>μ-SC</code>（黄色）</strong>：由 $\mu$-强凸的二次下界定义：
+                      $$f(x^*) \ge f(x_k) + \langle\nabla f(x_k), x^* - x_k\rangle + \frac{\mu}{2}\|x^* - x_k\|^2.$$
+                      移项即得 $-\langle \nabla f(x_k), x_k - x^*\rangle = \langle \nabla f(x_k), x^* - x_k\rangle \le f(x^*) - f(x_k) - \frac{\mu}{2}\|x^* - x_k\|^2$！</li>
+                  </ul>
+                </li>
+                <li><strong>第 5–6 行红笔（代入两项，注意两个灰圈！）</strong>：把上面两式分别塞进展开式里：
+                  $$\|x_{k+1} - x^*\|^2 \le \underbrace{\|x_k - x^*\|^2}_{\text{左灰圈}} + 2\alpha\Bigl[f(x^*) - f(x_k) - \underbrace{\frac{\mu}{2}\|x^* - x_k\|^2}_{\text{右灰圈}}\Bigr] + 2L\alpha^2\bigl[f(x_k) - f(x^*)\bigr].$$
+                  把两个灰圈里的 $\|x_k - x^*\|^2$ 合并，系数正好是 $1 - \alpha\mu$；再把后面两项的 $[f(x_k) - f(x^*)]$ 合并，系数是 $-(2\alpha - 2L\alpha^2)$（注意板书把 $2\alpha[f(x^*)-f(x_k)]$ 写成 $-2\alpha[f(x_k)-f(x^*)]$，所以若保留正号则系数为 $2L\alpha^2 - 2\alpha$，当 $\alpha = 1/L$ 时同样严格为 $0$！）。</li>
+                <li><strong>最后两行 + 右侧蓝框 <code>α = 1/L</code>（精准一击！）</strong>：取步长 $\alpha = \frac{1}{L}$，则 $2\alpha - 2L\alpha^2 = \frac{2}{L} - 2L\cdot\frac{1}{L^2} = \mathbf{0}$！中间的函数值差整项瞬间归零消失，只剩下极其优雅的几何收缩：
+                  $$\|x_{k+1} - x^*\|^2 \le \left(1 - \frac{\mu}{L}\right)\|x_k - x^*\|^2 \implies \|x_T - x^*\|^2 \le \left(1 - \frac{\mu}{L}\right)^T \|x_0 - x^*\|^2!$$
+                  再配合 $L$-光滑的 $f(x_T)-f(x^*) \le \frac{L}{2}\|x_T - x^*\|^2$，立得函数值同样以指数级速度 $\bigl(1 - \frac{\mu}{L}\bigr)^T$ 奔向最优！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec04/p041.png" alt="线性收敛、次线性收敛与超线性收敛速率定义课堂板书" loading="lazy">
+              <figcaption><strong>图 12：课堂板书——为什么 $(1-\frac{\mu}{L})^T$ 叫“线性收敛”而 $O(1/T)$ 叫“次线性收敛”？</strong> <span class="src">P29</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 12：看懂极限比值 $\rho$ 的三档分级！）</div>
+              <p>零基础同学最容易被名字骗了：“$(1-\mu/L)^T$ 明明是指数衰减，为什么反倒叫<strong>线性收敛（Linear Rate）</strong>？” 看图 12 顶部的极限定义就彻底懂了：衡量收敛速度要看“<strong>下一步误差 ÷ 这一步误差</strong>”的比值极限 $\rho = \lim_{k\to\infty}\frac{f(x_{k+1})-f^*}{f(x_k)-f^*}$：</p>
+              <ol>
+                <li><strong>第 ② 档：线性收敛（$\rho \in (0, 1)$）</strong>：比如老师在右上角红笔写的 $\rho = \frac{1}{2}$——意思是每走一步，误差稳稳砍掉一半！（在对数坐标纸上画 $\log(\text{误差})$ 随步数 $T$ 的曲线，它是一条斜率恒定的<strong>直线</strong>，这就是“线性”名字的来历！）看下面红蓝板书，老师亲自把强凸界的第 $T+1$ 步除以第 $T$ 步：
+                  $$\lim_{T\to\infty} \frac{\frac{L}{2}(1-\frac{\mu}{L})^{T+1}\|x_0-x^*\|^2}{\frac{L}{2}(1-\frac{\mu}{L})^T \|x_0-x^*\|^2} = 1 - \frac{\mu}{L} \in (0, 1) \implies \textbf{线性收敛！}$$
+                  想把误差缩小 10 倍，只需固定步数 $\propto \kappa\log 10$，速度极快！</li>
+                <li><strong>第 ① 档：次线性收敛（$\rho = 1$）</strong>：看右边普通凸的 $O(1/T)$，算比值 $\lim_{T\to\infty}\frac{1/(T+1)}{1/T} = 1$！所以蓝色提示框说得好极了：<code>"The longer you run the algorithm, the less (relative) progress it makes"</code>——越往后跑，每一步带来的相对缩水比例越接近 0，想把精度从 $10^{-2}$ 提到 $10^{-3}$，步数要暴涨 10 倍！</li>
+                <li><strong>第 ③ 档：超线性收敛（$\rho = 0$）</strong>：比任何固定打折还要快（比如二阶牛顿法，每步有效数字直接翻倍！）。</li>
+              </ol>
+            </div>
+
+            <div class="box prin">
+              <div class="box-h"><span class="tag">必考汇总表（HW1 P5）</span><span>梯度下降（$\eta = 1/L$）在三类函数上的完整收敛阶梯</span><span class="src">P17–29, Lec10 P78, HW1 P5</span></div>
+              <table>
+                <thead>
+                  <tr><th>函数假设（固定步长 $\eta = 1/L$）</th><th>收敛界公式</th><th>达 $\epsilon$ 精度迭代步数</th><th>收敛类型</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td><strong>非凸 + $L$-光滑</strong>（有下界 $f_{\inf}$）</td><td>$\min_{0\le k &lt; T}\|\nabla f(x_k)\|^2 \le \dfrac{2L(f(x_0)-f_{\inf})}{T}$</td><td>$O(1/\epsilon^2)$ 使 $\|\nabla f\|\le\epsilon$</td><td>驻点次线性（见 Lec10 详证）</td></tr>
+                  <tr><td><strong>凸 + $L$-光滑</strong></td><td>$f(x_T) - f(x^*) \le \dfrac{L\|x_0 - x^*\|^2}{2T}$</td><td>$O(1/\epsilon)$</td><td>次线性 <span class="en">Sublinear</span></td></tr>
+                  <tr><td><strong>$\mu$-强凸 + $L$-光滑</strong></td><td>$f(x_T)-f^* \le \dfrac{L}{2}\!\left(1 - \dfrac{\mu}{L}\right)^T \|x_0-x^*\|^2$</td><td>$O\!\left(\kappa \log\dfrac{1}{\epsilon}\right)$，其中 $\kappa = \dfrac{L}{\mu}$</td><td><strong>线性收敛</strong> <span class="en">Linear</span></td></tr>
+                </tbody>
+              </table>
+              <p><em>注：在强凸情形下，也可以利用 Polyak-Łojasiewicz 不等式 $\|\nabla f(x)\|^2 \ge 2\mu(f(x)-f^*)$ 直接证得 $f(x_T)-f^* \le (1-\mu/L)^T(f(x_0)-f^*)$，两种写法收敛因子完全一致！</em></p>
+            </div>
+
+            <div class="widget" data-widget="gd-lab">
+              <div class="widget-h"><span class="badge">交互演示</span><span>梯度下降步长与收敛性实验台（含期末样卷第 2–3 题）</span></div>
+              <div class="widget-b">
+                <p class="widget-note">拖动步长 $\alpha$ 与初始点 $x_0$，直观观察二次函数 $f(x) = x^2 - 2x + 2$（最优解 $x^*=1$，光滑常数 $L = f''(x) = 2$）在 $0&lt;\alpha&lt;0.5$ 单调收敛、$\alpha=0.5=1/L$ 一步精准到位、$0.5&lt;\alpha&lt;1$ 振荡收敛与 $\alpha\ge 1 = 2/L$ 发散的临界相变！</p>
+                <div class="ctrl">
+                  <label>步长 $\alpha$: <strong id="gdAlphaVal">0.50</strong> <input id="gdAlpha" type="range" min="0.05" max="1.20" step="0.05" value="0.50"></label>
+                  <label>初值 $x_0$: <input id="gdX0" type="number" step="0.5" value="2" style="width:70px;"></label>
+                  <button class="btn" id="gdExamPreset" type="button">样卷 #2 ($\alpha=0.5, x_0=2$)</button>
+                  <button class="btn" id="gdOscPreset" type="button">振荡收敛 ($\alpha=0.85$)</button>
+                  <button class="btn" id="gdDivPreset" type="button">发散 ($\alpha=1.10$)</button>
+                </div>
+                <canvas id="gdCanvas" width="660" height="270"></canvas>
+                <div class="stats" id="gdStats"></div>
+                <div class="out" id="gdOut"></div>
+              </div>
+            </div>
+
+            <!-- ==================== PART 4 ==================== -->
+            <div class="part-label">PART 4 · 步长选择、随机梯度下降（SGD）与动量加速</div>
+            <h2>4.4 步长选择（含 Armijo 拓展）、SGD / Mini-Batch 与加速算法拓展 <span class="src">P32–82</span></h2>
+
+            <p><strong>精确线搜索（Exact Line Search，<span class="src">P46–47，正文</span>）</strong>：当不知道全局光滑常数 $L$ 时，最直接的想法是每步沿着负梯度方向彻底找出最低点 $\alpha_k = \argmin_{\alpha &gt; 0} f(x_k - \alpha\nabla f(x_k))$（其正交性见文末 HW1 Bonus 2）。但每步解一次一维精确优化成本依然较高，因此工程上常改用下面标注为 <code>Supplementary</code> 的回溯线搜索。</p>
+
+            <div class="supp-block" data-title="变种：Armijo 回溯线搜索（Backtracking Line Search）" data-src="原课件 P48–49 (Supplementary)">
+              <div class="intuition">
+                <div class="intuition-h">💡 零基础直觉：现实中不知道 $L$ 怎么办？——“先迈一大步试试，不行就砍半！”</div>
+                <p><strong>Armijo 回溯线搜索（Backtracking Line Search）</strong>不追求一步找到精确最低点，只要<strong>下降得“够诚意”</strong>就收手！先大胆试一个初始大步长 $\alpha_{\text{init}}$，如果没达到要求就乘以缩小系数 $\beta \in (0,1)$（比如每次折半 $\beta=0.5$），直到满足充分下降条件为止！</p>
+              </div>
+
+              <figure class="fig">
+                <img src="../assets/figs/lec04/p049.png" alt="Armijo 回溯线搜索充分下降条件图解" loading="lazy">
+                <figcaption><strong>图 13：Armijo 回溯线搜索——放宽一条较平缓的粉红直线，不断折半步长直到函数值落到红线下方</strong> <span class="src">P49 (Supplementary)</span></figcaption>
+              </figure>
+              <div class="fig-explain">
+                <strong>逐图精讲（图 13）：</strong>横轴是尝试的步长 $\alpha$，深蓝曲线是走出 $\alpha$ 步后的真实函数值 $f(x_k - \alpha\nabla f(x_k))$。看图里三条辅助线：
+                <ul>
+                  <li><strong>黑色水平虚线</strong> $f(x_k)$：原地踏步的高度，只要落在它下方就算下降（但可能降得太抠门，走一万年到不了谷底）；</li>
+                  <li><strong>浅蓝斜虚线</strong> $f(x_k) - \alpha\|\nabla f(x_k)\|^2$：严格按初始切线斜率一路狂降的理想直线——凸曲线永远弯在切线上方，所以绝不可能落到浅蓝线下面；</li>
+                  <li><strong>粉红斜虚线</strong> $f(x_k) - c\alpha\|\nabla f(x_k)\|^2$（其中 $c \in (0, 1)$，常取 $10^{-4}$ 或 $0.5$）：把浅蓝线往上“抬平”一点，只要真实蓝曲线落在这条粉红线<strong>下方</strong>，就说明“虽然没按理想切线降，但也算诚意满满地降了一大截”！看三个红点：$\alpha_{\text{init}}$ 太远跑到了黑线上方（甚至上升了！）→ 拒绝！缩成 $\beta\alpha_{\text{init}}$ 刚好在黑线上、仍在粉红线上方 → 拒绝！再缩成 $\beta^2\alpha_{\text{init}}$ 稳稳掉进了粉红线下方 → <strong>立刻接受！</strong>由图 1 泰勒展开可知，只要 $\alpha$ 够小蓝曲线必钻到粉红线下方，因此回溯<strong>必在有限步内停机</strong>！</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：大数据时代全批量 GD 慢成蜗牛，SGD 如何用“抽样民意调查”破局？</div>
+              <p>假设你要在 <strong>1 亿张照片</strong>（$n = 10^8$）上训练一个 AI 模型。目标函数是全部 1 亿张照片损失的平均值：$F(x) = \frac{1}{n}\sum_{i=1}^n f_i(x)$。全批量 GD 每迈出<strong>一小步</strong>，都必须把 1 亿张照片全部算一遍求平均梯度——就像做决定前非要给全国 14 亿人逐个打电话做民调，还没迈出第一步天就黑了！</p>
+              <p><strong>随机梯度下降（SGD）的破局脑洞</strong>：何必问所有人？每一步随机挑 <strong>1 个人</strong>（$i_k \sim \operatorname{Unif}\{1,\dots,n\}$）或者随机挑 <strong>一小批人</strong>（比如 $B = 32$ 或 $64$ 人的 <strong>Mini-Batch</strong>）问一下他们的下坡方向，就立刻迈一步！虽然单次抽样难免有点歪（带随机噪声方差），但从数学期望来看它是<strong>完全无偏的</strong>（$\E[\nabla f_{i_k}(x_k)] = \nabla F(x_k)$），大方向完全正确，而速度却暴涨了成千上万倍！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec04/p063.png" alt="SGD 与 Mini-Batch SGD 经验风险更新公式课堂板书" loading="lazy">
+              <figcaption><strong>图 14：课堂板书——经验风险的“有限和（finite-sum）”结构、纯 SGD 与 Mini-Batch SGD 的折中艺术</strong> <span class="src">P50</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 14：看懂 SGD 与 Mini-Batch 的全部符号）</div>
+              <ol>
+                <li><strong>看中间红笔批注 <code>Empirical risk = finite-sum</code></strong>：机器学习的经验风险 $F(x) = \frac{1}{n}\sum_{i=1}^n f_i(x)$（右侧波浪线画出了线性回归的具体例子 $\frac{1}{2}\sum_{i=1}^n (y^{(i)} - \hat{w}^\top \hat{x}^{(i)})^2$），由导数线性性，总梯度等于各样本梯度的平均：$\nabla F(x) = \frac{1}{n}\sum_{i=1}^n \nabla f_i(x)$。</li>
+                <li><strong>看顶部蓝条（纯 SGD，$B=1$）</strong>：每步均匀随机抽一个下标 $i_k \sim \operatorname{Unif}(n)$（黄色高亮），只算这<strong>唯一一个样本</strong>的梯度 $\nabla f_{i_k}(x_k)$（红框标出），更新 $x_{k+1} = x_k - \alpha_k \nabla f_{i_k}(x_k)$。每步计算量仅 $O(d)$，<strong>与总样本量 $n$ 彻底脱钩！</strong></li>
+                <li><strong>看底部红框（<code>Mini-Batch SGD</code> 与黄色高亮 <code>Tradeoff</code>）</strong>：纯 GD 太慢、纯 SGD（$B=1$）太颠簸且浪费 GPU 并行算力，所以工程界取黄金折中——每步随机抽一个小批量 $B_k \subseteq \{1,\dots,n\}$，取它们的平均梯度：
+                  $$x_{k+1} = x_k - \alpha_k \frac{1}{|B_k|}\sum_{i\in B_k} \nabla f_i(x_k).$$
+                  老师特意用蓝圈圈出 $|B_k|$ 并在下面写下 <code>batch size</code>：batch size 越大，梯度方差按 $\sigma^2 / |B_k|$ 缩小、走得越稳，也越能吃满 GPU 矩阵并行；但也不能大到塞爆显存或拖慢单步速度！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec04/p073.png" alt="GD 与 SGD 收敛速度数值对比课堂板书" loading="lazy">
+              <figcaption><strong>图 15：课堂板书——凸函数下 GD $O(1/k)$ vs SGD $O(1/k + 1/\sqrt{k})$：代入 $k=100$ 感受随机噪声的代价</strong> <span class="src">P59</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 15：为什么 SGD 后期必须调小步长 / <code>fine-tune</code>？）</div>
+              <ol>
+                <li><strong>第一行红笔（全批量 GD）</strong>：凸光滑情形下，走 $k$ 步的误差上界是 $f(x_k) - f(x^*) = O\!\left(\frac{1}{k}\right)$。</li>
+                <li><strong>第二行红笔（随机 SGD）</strong>：因为每次抽样都有梯度方差，误差界里除了原来的 $\frac{1}{k}$ 之外，多出了一项更慢的红波浪线主导项 $\frac{1}{\sqrt{k}}$：
+                  $$f(\hat{x}) - f(x^*) = O\!\left(\frac{1}{k} + \frac{1}{\sqrt{k}}\right) = O\!\left(\frac{1}{\sqrt{k}}\right).$$
+                  （同理，在强凸情形下，GD 是线性收敛 $(1-\mu/L)^k$，而 SGD 也被噪声拖慢成 $O(1/k)$！）</li>
+                <li><strong>第三、四行红笔（带入具体数字 $k = 100$ 直观对比）</strong>：
+                  <ul>
+                    <li>走 100 步时，GD 误差降到了 $O(1/100) = O(\mathbf{0.01})$；</li>
+                    <li>而 SGD 误差停在 $O(1/\sqrt{100}) = O(\mathbf{0.1})$，精度差了一个数量级！</li>
+                  </ul>
+                  不过别忘了：GD 走 1 步的时间够 SGD 走上万步！所以实践中大家先用大步长 SGD 飞速冲到谷底附近，到了后期再通过衰减学习率（或增大 batch size）来做精细打磨（老师右侧红字写的 <code>fine-tune</code>）！</li>
+              </ol>
+            </div>
+
+            <div class="supp-block" data-title="加速算法及最优复杂度（Heavy-Ball 动量、Nesterov 加速、复杂度下界与 Muon）" data-src="原课件 P80–103 (Supplementary)">
+              <div class="intuition">
+                <div class="intuition-h">💡 零基础直觉：为什么狭长峡谷里 GD 会走成“之字形”，而加个“铁球惯性”就飞起来了？</div>
+                <p>把你自己想象成一个没有惯性的小蚂蚁，走在一条又窄又长的椭圆峡谷里：因为峡谷两侧峭壁特别陡、而沿谷底向前的坡度特别缓，你的最陡下坡方向几乎直指对面峭壁，于是你一头撞到对岸、再弹回这边，走出一连串极其低效的 <strong>zig-zag（之字形锯齿）</strong>！</p>
+                <p>现在换成一个有质量的<strong>重铁球（Heavy-Ball）</strong>滚进峡谷：铁球带着<strong>惯性（动量 Momentum）</strong>——左右来回反弹的横向速度一正一负<strong>自动抵消</strong>，而一直指向谷底的向前速度却步步<strong>累加提速</strong>！数学上只需要在 GD 后面加一项历史移动方向：
+                  $$x_{k+1} = x_k - \alpha \nabla f(x_k) + \beta (x_k - x_{k-1}),$$
+                  其中 $\beta \in (0, 1)$（常取 $0.9$，就是图 3 PyTorch 代码里的 <code>momentum=0.9</code>！）。</p>
+              </div>
+
+              <figure class="fig">
+                <img src="../assets/figs/lec04/p082.png" alt="Heavy-Ball 动量法抑制狭长峡谷 zig-zag 震荡几何图" loading="lazy">
+                <figcaption><strong>图 16：Heavy-Ball 动量法几何原理——横向分量正负抵消，纵向合力直冲最优点 $x^*$！</strong> <span class="src">P82 (Supplementary)</span></figcaption>
+              </figure>
+              <div class="fig-explain">
+                <strong>逐图精讲（图 16）：</strong>对比上下两幅椭圆等高线图，清晰无比：
+                <ul>
+                  <li><strong>上图（标准 Gradient Descent）</strong>：橙色虚线箭头在狭窄的上下崖壁之间来回剧烈折返（右侧红箭头展示了梯度永远垂直于等高线，并不直接指向圆心 $x^*$！），走半天也没往右挪多少。</li>
+                  <li><strong>下图（Heavy-Ball 动量法）</strong>：看老师在第二点处手画的三支彩色向量——<strong>黑色箭头</strong>是上一步红箭头延续下来的“惯性方向”（向右下方），<strong>蓝色箭头</strong>是当前点的负梯度方向（向右上方）；用平行四边形法则把黑箭头和蓝箭头一相加，上下相反的纵向震荡完美抵消，合成的<strong>红色短实箭头</strong>直接水平向右射向最优点 $x^*$！</li>
+                </ul>
+                <p>更进一步，把动量提前“先按惯性跨出去再算梯度”就得到 <strong>Nesterov 加速梯度（AGD）</strong>：它能把凸光滑收敛率从 $O(1/T)$ 暴力加速到一阶法的理论最优下界 <strong>$O(1/T^2)$</strong>，把强凸步数从 $O(\kappa\log\frac{1}{\epsilon})$ 加速到 <strong>$O(\sqrt{\kappa}\log\frac{1}{\epsilon})$</strong>（当条件数 $\kappa = 10000$ 时，速度直接提升 100 倍！）。原课件 P80–103 还进一步介绍了优化复杂度下界理论与 <strong>Muon</strong> 等现代加速优化器，整节均标为 <code>Supplementary</code>，期末不考，供拓展视野。</p>
+              </div>
+            </div>
+
+            <div class="box prin">
+              <div class="box-h"><span class="tag">核心对比（期末选择题 #5）</span><span>精确解 vs 全批量 GD vs SGD vs Mini-Batch SGD 全维度对比</span><span class="src">P60, 期末选择题 #5</span></div>
+              <table>
+                <thead>
+                  <tr><th>算法</th><th>单步计算量</th><th>内存与并行</th><th>梯度方差</th><th>优缺点与适用场景</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td><strong>精确解</strong></td><td>$O(nd^2 + d^3)$ 一次</td><td>需存 $d\times d$ 矩阵</td><td>无</td><td>小维数一步精确；$d$ 大或矩阵不可逆时彻底不可用</td></tr>
+                  <tr><td><strong>全批量 GD</strong></td><td>$O(nd)$（随 $n, d$ 线性）</td><td>每步遍历全数据</td><td>$0$</td><td>轨迹稳定、强凸线性收敛，但数据量大时每步极慢</td></tr>
+                  <tr><td><strong>纯 SGD ($B=1$)</strong></td><td>$O(d)$（<strong>与样本量 $n$ 无关！</strong>）</td><td>极小</td><td>$\sigma^2$（大）</td><td>每步极快，但轨迹震荡、需衰减步长，收敛退化为 $O(1/\sqrt{T})$</td></tr>
+                  <tr><td><strong>Mini-Batch</strong></td><td>$O(Bd)$</td><td>完美契合 GPU 并行</td><td>$\sigma^2 / B$</td><td><strong>现代深度学习绝对主流</strong>，兼顾吞吐速度与低方差</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">期末选择题 #3 实战：函数 $f(x) = x^2 - 2x + 2$，初值 $x_0=0$，固定步长 $\alpha$ 的 GD 收敛到 $x^*=1$ 的步长范围是多少？<span class="src">期末样卷 P1</span></div>
+              <div class="a"><div class="a-body">
+                <p><strong>零跳跃手算</strong>：求一阶导 $f'(x) = 2x - 2 = 2(x - 1)$。代入 GD 更新公式：</p>
+                $$x_{k+1} = x_k - \alpha \cdot 2(x_k - 1).$$
+                <p>两边同时减去最优解 $1$，凑出“离最优解的误差”：</p>
+                $$x_{k+1} - 1 = (x_k - 1) - 2\alpha(x_k - 1) = (1 - 2\alpha)(x_k - 1) \implies x_k - 1 = (1 - 2\alpha)^k(x_0 - 1).$$
+                <p>要使等比数列 $(1 - 2\alpha)^k \to 0$，充要条件是公比绝对值严格小于 1：$|1 - 2\alpha| &lt; 1 \iff -1 &lt; 1 - 2\alpha &lt; 1 \iff \mathbf{0 &lt; \alpha &lt; 1}$！（同时可交叉验算：$L = f''(x) = 2 \implies$ 安全上限 $2/L = 1$，完全吻合！选 <strong>C</strong>。）</p>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">期末选择题 #5 实战：关于 GD 与 SGD（batch size = 1）单次参数更新计算量，为什么“两种方法在内存和计算量上都随数据量线性增长”是<strong>错误</strong>的？<span class="src">P50, 期末样卷 P2</span></div>
+              <div class="a"><div class="a-body">
+                <p>因为全批量 GD 每次更新都要扫描全部 $n$ 个样本，单步计算量 $O(nd)$ 随数据量 $n$ 线性增长；而 <strong>SGD（batch size = 1）每次只随机抽 1 个样本算梯度，单步计算量和单步所需内存都仅 $O(d)$，与总数据量 $n$ 完全无关！</strong>（但两者都随特征维数 $d$ 线性增长。）</p>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">HW1 Bonus 2 核心结论：对正定二次型 $g(x)=\frac{1}{2}x^\top Q x + b^\top x\,(Q\succ 0)$ 使用 Exact Line Search 的 GD，为什么前后两步梯度必然严格正交 $\nabla g(x^{(k)})^\top \nabla g(x^{(k+1)}) = 0$？<span class="src">P33–34, HW1 Bonus 2</span></div>
+              <div class="a"><div class="a-body">
+                <p>把沿负梯度方向走步长 $\alpha$ 后的函数值写成关于 $\alpha$ 的一元函数：$\phi(\alpha) := g\bigl(x^{(k)} - \alpha \nabla g(x^{(k)})\bigr)$。根据精确线搜索的定义，所选步长 $\alpha_k = \argmin_{\alpha &gt; 0}\phi(\alpha)$ 是 $\phi(\alpha)$ 的最小值点，必然满足导数为 0：$\phi'(\alpha_k) = 0$。用多元链式法则对 $\alpha$ 求导：</p>
+                $$\phi'(\alpha_k) = \nabla g\bigl(\underbrace{x^{(k)} - \alpha_k \nabla g(x^{(k)})}_{x^{(k+1)}}\bigr)^\top \bigl(-\nabla g(x^{(k)})\bigr) = -\nabla g(x^{(k+1)})^\top \nabla g(x^{(k)}) = 0!$$
+                <p>几何意义：精确线搜索每一步走到与某条椭圆等高线<strong>刚好相切</strong>的地方就停下，而下一步梯度垂直于该等高线，因此相邻两步方向永远呈 <strong>90° 直角折返</strong>（形成图 16 上半部的 zig-zag 锯齿）！</p>
+              </div></div>
+            </div>
+
+            <h2>★ 本讲速记</h2>
+            <div class="recap">
+              <div class="card">
+                <h4>二阶判据与步长红线</h4>
+                <p>凸：$\nabla^2 f \succeq 0$；$\mu$-强凸：$\nabla^2 f \succeq \mu I$；$L$-光滑：$\nabla^2 f \preceq LI$；条件数 $\kappa = L/\mu$；<br>GD 安全步长：$0 &lt; \eta &lt; 2/L$，理论最优 $\eta = 1/L$，未知 $L$ 用 Armijo 回溯。</p>
+              </div>
+              <div class="card">
+                <h4>收敛阶梯与随机化 / 动量</h4>
+                <p>GD：非凸驻点 $O(1/\epsilon^2)$、凸 $O(1/T)$、强凸线性 $(1-\mu/L)^T$；<br>SGD 单步 $O(d)$ 与 $n$ 无关，但噪声使其退化为凸 $O(1/\sqrt{T})$ / 强凸 $O(1/T)$；Mini-Batch 方差降为 $\sigma^2/B$；Heavy-Ball / Nesterov 动量抵消 zig-zag，凸可达 $O(1/T^2)$。</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>01 人工智能导论与工作流 · 人工智能讲义</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/mathjax-config.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <script src="../assets/nav-data.js"></script>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/app.js"></script>
+</head>
+<body>
+  <div class="VPDocLayout">
+    <main class="VPDocMain">
+      <div class="VPDocContainer">
+        <div class="content-container">
+          <article class="vp-doc">
+            <div class="lec-kicker">ARTIFICIAL INTELLIGENCE · LECTURE 01</div>
+            <h1>人工智能导论与建模工作流（零基础详讲版）</h1>
+            <p class="lead">
+              欢迎来到《人工智能（27000170）》第一讲！无论你以前有没有写过一行机器学习代码，本讲都会从最生活化的直觉出发，带你搭建整门课的全景认知地图：先搞懂“人工智能、机器学习、深度学习”到底是什么关系；再一起走过 AI 七十年跌宕起伏的三次浪潮与两次寒冬；最后揭开贯穿全学期所有算法的统一数学心脏——<strong>数据（Data）→ 优化（Optimization）→ 决策（Decision）</strong>，并透过 <strong>9 张满宽高清原课件图</strong>，提前一睹现代大模型优化器 Adam 与 Muon 的真容。
+            </p>
+            <div class="chips">
+              <span class="chip">来源：Lec01-FA26-AI-Intro.pdf（94 页）</span>
+              <span class="chip">收录 9 张满宽高清原课件与板书逐行精讲</span>
+              <span class="chip">零基础精读约 35 分钟</span>
+            </div>
+            <div class="ctrl">
+              <button class="btn" id="toggleAllQA" type="button">展开全部答案</button>
+              <span class="ctrl-legend">图例：<span class="src">P23</span> 为原课件页码 · Q 卡片先想再展开 · <strong>点击任意大图可进一步全屏放大</strong></span>
+            </div>
+
+            <p><strong>本讲结构</strong> <span class="src">P5–93</span>：① 人工智能的定义、图灵测试与 AI/ML/DL 三层关系 → ② 本课程四大模块与考核路线 → ③ AI 七十年历史：三次浪潮、两次寒冬与四轮驱动爆发 → ④ 工程建模五步闭环工作流与 OR × AI 统一数学框架（一般优化问题、Adam 与 Muon）→ ⑤ AI 学术界“行当”特点与 Python 实践要求。</p>
+
+            <!-- ==================== PART 1 ==================== -->
+            <div class="part-label">PART 1 · 人工智能的定义、能力与技术分层</div>
+            <h2>1.1 什么是人工智能？AI、ML 与 DL 的边界 <span class="src">P21–27, P31, P39</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：传统程序像“死板的菜谱”，人工智能像“会自己尝咸淡的大厨”</div>
+              <p>传统计算机程序速度极快、记性极好，但它有一个致命软肋——<strong>极其死板</strong>。程序员必须用 <code>if-else</code> 把每一种可能的情况都提前写死：如果遇到一种没写进规则里的突发情况（比如猫侧着身子拍照、或者一句带反讽的中文），传统程序立刻卡壳。</p>
+              <p>心理学家 Robert Sternberg 把<strong>“智能（Intelligence）”</strong>概括为：个体从过往经验中学习、正确推理、记住重要信息并借此应对现实世界各种需求的能力 <span class="src">P22</span>。<strong>人工智能（Artificial Intelligence, AI）</strong>的目标，就是造出能像人一样（甚至超越人）去感知、学习、推理和做决策的机器系统。</p>
+            </div>
+
+            <div class="box def">
+              <div class="box-h"><span class="tag">核心定义</span><span>图灵测试（1950）与智能体的六大核心能力</span><span class="src">P31, P39</span></div>
+              <p>怎么客观判断一台机器到底“聪不聪明”？计算机科学之父 <strong>Alan Turing（艾伦·图灵）</strong>在 1950 年提出了一个极富想象力的行为实验——你可以把它想象成一场“盲聊微信”：</p>
+              <ul>
+                <li><strong>标准图灵测试</strong> <span class="en">Turing Test</span>：一位人类裁判隔着屏幕用纯文字分别和“真人”以及“机器”自由聊天。如果聊了很久之后，裁判依然分不清对面哪边是人、哪边是机器，就说明机器通过了测试。要做到这一点，机器至少需要四大核心能力：
+                  <ol>
+                    <li><strong>自然语言处理（NLP）</strong>：听懂并生成流畅的人类语言；</li>
+                    <li><strong>知识表示（Knowledge Representation）</strong>：把读到和听到的世界常识存进大脑；</li>
+                    <li><strong>自动推理（Automated Reasoning）</strong>：结合已有知识推导出新结论、回答新问题；</li>
+                    <li><strong>机器学习（Machine Learning, ML）</strong>：从新经验里自动总结规律，适应从未见过的新场景。</li>
+                  </ol>
+                </li>
+                <li><strong>完全图灵测试</strong> <span class="en">Total Turing Test</span>：如果把纯文字聊天升级成带视频和实体交互的“面对面交流”，机器还必须再补上两项连接物理世界的能力：
+                  <ol start="5">
+                    <li><strong>计算机视觉与语音识别（CV / Speech）</strong>：用“眼睛”看懂画面、用“耳朵”听懂语音；</li>
+                    <li><strong>机器人学（Robotics）</strong>：用“手脚”在真实物理世界里移动和抓握物体。</li>
+                  </ol>
+                </li>
+              </ul>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec01/p023.png" alt="AI 机器学习与深度学习三层包含关系原课件图" loading="lazy">
+              <figcaption><strong>图 1：AI ⊃ 机器学习（ML）⊃ 深度学习（DL）——三者不是并列关系，而是层层嵌套的包含关系！</strong> <span class="src">P23</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 1）：</strong>这张来自 Nvidia 与 Coursera 的经典嵌套图，彻底厘清了日常新闻里最容易混淆的三个名词：
+              <ul>
+                <li><strong>最外层浅绿框（Artificial Intelligence，1950s 起）</strong>：图上画着一个跳棋棋盘图标——凡是让机器表现出智能行为的技术都算 AI，包括早期完全靠人写死逻辑规则和博弈搜索树的程序（比如本课 Lec02 的搜索算法），它们根本不需要“训练数据”。</li>
+                <li><strong>中间中绿框（Machine Learning，1980s–2000s 繁荣）</strong>：图上画着“信封掉进垃圾桶”的垃圾邮件过滤器图标——不再由人手工写死所有规则，而是喂给电脑大量历史数据，让算法自己总结分类/预测规律（对应本课 Lec03–09 传统机器学习）。</li>
+                <li><strong>最内层深绿框（Deep Learning，2010s 至今爆发）</strong>：图上画着“一只小猫叠加在 0/1 像素矩阵上被放大镜审视”的图标——它是机器学习的一个子分支，专门利用<strong>多层人工神经网络</strong>直接从原始像素、文字中自动提炼特征，引爆了当代 AI 浪潮（对应本课 Lec10–18）。</li>
+                <li><strong>看图下方两行关键总结</strong>：因为机器学习（尤其是深度学习）如今占据了 AI 的绝对主流，公众经常直接把“AI”等同于“机器学习”；至于<strong>数据挖掘（Data Mining）</strong>、<strong>模式识别（Pattern Recognition）</strong>、<strong>数据科学（Data Science）</strong>等邻居学科，它们在底层数学方法上差别其实不大，区别主要源于历史渊源、应用场景和侧重角度。</li>
+              </ul>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec01/p026.png" alt="人工智能基础层技术层应用层产业框架图" loading="lazy">
+              <figcaption><strong>图 2：现代人工智能三层产业框架——算力、数据、算法共同托起核心技术与千行百业应用</strong> <span class="src">P26</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 2）：</strong>把视野从实验室拉远到真实产业，现代 AI 系统像一座三层大厦，从左往右层层支撑：
+              <ol>
+                <li><strong>左侧·基础技术支撑层</strong>：由三大底座构成——<strong>算力</strong>（核心硬件芯片 CPU / GPU / FPGA / ASIC）、<strong>数据</strong>（海量数据存储与清洗分析）与<strong>算法</strong>（深度学习等核心算法框架）。三者缺一不可。</li>
+                <li><strong>中间·人工智能技术层</strong>：注意图中被标成<strong>大红色</strong>的两大支柱——<strong>计算机视觉（CV）</strong>与<strong>自然语言处理（NLP）</strong>，以及下方的<strong>语音识别</strong>。它们构成了现代多模态大模型的感知与理解中枢。</li>
+                <li><strong>右侧·人工智能应用层</strong>：向上赋能智慧安防、智慧金融、智能法律、智慧医疗、无人驾驶、工业 4.0、智能家居、智慧教育、智能营销等具体行业落地场景。</li>
+              </ol>
+            </div>
+
+            <h2>1.2 本课程四大模块与技术谱系全景 <span class="src">P11–12, P40</span></h2>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec01/p040.png" alt="AI 技术分类与本课程 Part 1 到 Part 4 的红箭头对应关系" loading="lazy">
+              <figcaption><strong>图 3：AI 技术分类树与本课程四大模块（Part 1–4）的一一对应路线图</strong> <span class="src">P40</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 3）：</strong>请顺着图中醒目的<strong>红色大括号与三条红色粗箭头</strong>，一眼看透整门《人工智能（27000170）》的完整学习路线：
+              <ul>
+                <li><strong>Part 1（红括号合并前两类）</strong>：以规则和知识为核心的「运算推理 + 知识工程」→ 对应 <strong>Lec02 状态空间搜索算法</strong>（BFS、DFS、UCS、Greedy、A*）。</li>
+                <li><strong>Part 2（第一条红箭头）</strong>：转向数据驱动的「传统机器学习」→ 对应 <strong>Lec03–09</strong>（线性回归、梯度下降、正则化、Logistic/Softmax 分类、SVM、决策树、随机森林、K-Means 与 PCA）。</li>
+                <li><strong>Part 3（第二条红箭头）</strong>：进入端到端学习的「经典与深度神经网络（传统网络架构）」→ 对应 <strong>Lec10–14</strong>（MLP、反向传播、PyTorch、CNN 与强化学习）。</li>
+                <li><strong>Part 4（第三条红箭头）</strong>：直达当代最前沿的「Transformer 架构」→ 对应 <strong>Lec15–18</strong>（自注意力机制、手搓 MicroGPT、Scaling Law、推理大模型与 Agent）。图中也顺带标出了生成式 AI 的另外两条支线（GAN 与 Diffusion 扩散架构），帮你把整个 AI 版图拼完整。</li>
+              </ul>
+            </div>
+
+            <table>
+              <thead>
+                <tr><th>课程阶段</th><th>代表范式与核心思想</th><th>关键算法与数学工具</th><th>对应讲次与期末权重</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><strong>Part 1 经典 AI</strong></td><td>规则驱动、显式状态建模</td><td>状态空间图、BFS/DFS/UCS、Greedy、A*</td><td>Lec02（期中前 40% 内）</td></tr>
+                <tr><td><strong>Part 2 传统 ML</strong></td><td>统计建模、凸优化、特征工程</td><td>最小二乘/MLE、GD/SGD、Ridge/LASSO/PGD、Logistic/Softmax、SVM/KKT/核方法、决策树/RF/SLT、K-Means/PCA</td><td>Lec03–09（期中前 40% 内）</td></tr>
+                <tr><td><strong>Part 3 深度学习 &amp; RL</strong></td><td>端到端特征学习、非凸优化、序贯决策</td><td>MLP、反向传播、PyTorch、AdamW/BN/Dropout、CNN、MDP/Bellman/VI/PI/REINFORCE</td><td>Lec10–14（期中后 60% 内）</td></tr>
+                <tr><td><strong>Part 4 大语言模型</strong></td><td>大规模自回归预训练、规模法则</td><td>Self-Attention、Multi-Head、RMSNorm、MicroGPT、Scaling Law ($6ND$)、RLVR/Agent</td><td>Lec15–18（期中后 60% 内）</td></tr>
+              </tbody>
+            </table>
+
+            <!-- ==================== PART 2 ==================== -->
+            <div class="part-label">PART 2 · AI 发展七十年：三次浪潮与两次寒冬</div>
+            <h2>1.3 历史脉络：为什么前两次浪潮会跌入“寒冬”？ <span class="src">P29–38</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：教小孩“认猫”的三种方式，正好对应 AI 七十年的三次范式大转向</div>
+              <p>想象你要教一个外星小孩分辨照片里是不是猫：</p>
+              <ol>
+                <li><strong>第一次浪潮（逻辑推理）</strong>：你试图用极简公理和严密推理帮他算出来——在棋盘、几何证明这种规则清晰的小世界里很惊艳，但面对真实照片瞬间束手无策；</li>
+                <li><strong>第二次浪潮（专家系统）</strong>：你请来一百位动物学家，手工写下十万条规则“如果耳朵是三角形且有胡须且瞳孔竖直……则是猫”——结果规则越写越多、互相打架、换只折耳猫就全部失效，维护成本高到爆炸；</li>
+                <li><strong>第三次浪潮至今（数据驱动 + 深度学习）</strong>：你彻底放弃手写规则，直接给电脑看一百万张标好“是猫/不是猫”的照片，让它自己从海量数据里提炼规律——这条路终于走通了！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec01/p029.png" alt="AMiner AI 发展历程重要节点演化河流图" loading="lazy">
+              <figcaption><strong>图 4：AI 发展七十年里程碑演化图谱（AMiner）——从单点萌芽分裂出视觉、语言、博弈、神经网络等磅礴支流</strong> <span class="src">P29</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 4）：</strong>这张时间轴河流图从左（1950 年）流向右（当代），清晰展现了人工智能如何从最初的图灵测试（1950）与达特茅斯会议（1956）出发，分化出<strong>机器人学（Robotics）、模式识别（Pattern Recognition）、神经网络（Neural Networks）、专家系统（Expert Systems）、知识表示（Knowledge Representation）、启发式搜索与博弈（Game Playing）</strong>等主干分支。上下方的关键人物卡片串起了每一个历史转折点：1957 感知机（Rosenblatt）、1966 聊天程序 ELIZA、1968 首个专家系统 DENDRAL、1985 贝叶斯网络、1995 支持向量机 SVM、1997 深蓝击败卡斯帕罗夫、2011 IBM Watson、2012 AlexNet、2013 VAE、2014 GAN 与 Dropout、2015 ResNet 与 TensorFlow、2016 AlphaGo、2018 BERT，直至今天的大语言模型时代。
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec01/p030.png" alt="清华大学报告 AI 三次浪潮与两次低迷期起伏曲线" loading="lazy">
+              <figcaption><strong>图 5：AI 发展的“起起伏伏”——三次浪潮、两次寒冬与 2011 年后的陡峭起飞曲线</strong>（清华大学报告）<span class="src">P30</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 5）：</strong>请对照图中顶部的三条蓝色时代箭头与红色起伏曲线，记住每个阶段的关键词与教训：
+              <ul>
+                <li><strong>奠基（1950–1956）</strong>：1950 年图灵提出“图灵测试”；<strong>1956 年夏，十位跨学科学者在达特茅斯会议（Dartmouth College）上正式提出“Artificial Intelligence”一词</strong>，标志着 AI 学科诞生 <span class="src">P31–32</span>。</li>
+                <li><strong>第一次浪潮（1956–1974）与第一次低迷期/寒冬（1974–1980）</strong>：以<strong>逻辑推理</strong>为核心，诞生了感知机（1957）、通用解题器 GPS（1960）、能解高中代数题的 STUDENT、微世界（Micro-world）等成果。但现实世界不是玩具微世界：受限于当时孱弱的机器算力与状态组合爆炸，系统根本无法扩展到真实复杂任务，各界高预期破灭，科研资助遭大幅削减甚至取消 <span class="src">P33</span>。</li>
+                <li><strong>第二次浪潮（1980–1987）与第二次低迷期/寒冬（1987–1993）</strong>：转向<strong>专家系统（Expert Systems）</strong>，即“人工整理的领域知识库 + 推理引擎”，如化学推理系统 DENDRAL、CMU 为 DEC 公司设计的 XCON 专家系统、医疗诊断 MYCIN；同期 1982 年 Hopfield 网络、1986 年反向传播（BP）算法也被提出和推广。但 XCON 等专家系统的致命硬伤很快暴露：<strong>人类常识浩如烟海且难以穷举编码，系统升级极难、维护费用高昂</strong>，1990 年前后政府投入再度缩减，AI 第二次步入寒冬 <span class="src">P34</span>。</li>
+                <li><strong>第三次浪潮：统计学习崛起（1993–2011）</strong>：科学家痛定思痛，转向从数据中自动估计统计规律——1995 年 Cortes 与 <strong>Vladimir Vapnik</strong> 提出支持向量机（<strong>SVM</strong>）、1997 年深蓝击败国际象棋冠军、2006 年 <strong>Geoffrey Hinton</strong> 等人重新点燃深度学习、2011 年 IBM Watson 击败人类冠军；这一时期 Michael I. Jordan（概率图模型）与 Leslie Valiant（PAC 理论）也奠定了统计学习的数学根基 <span class="src">P35–36</span>。</li>
+                <li><strong>2011 至今：深度学习与大模型全面爆发</strong>：看图最右侧陡峭向上的红线！<strong>2012 年 AlexNet</strong>（Krizhevsky, Sutskever, Hinton）首次用 GPU 并行训练深度卷积网络，将 ImageNet 图像识别 Top-5 错误率骤降至 15.3%（断层领先第二名 10.9 个百分点），彻底开启「<strong>海量数据 + 深度架构 + GPU 算力 + 工程实现</strong>」四轮驱动时代；随后 2014 GAN、2016 AlphaGo、2017 Transformer、2018 BERT、2020 GPT-3、2022 ChatGPT 直至今天的推理大模型（DeepSeek / GPT / Gemini / Kimi）与智能体浪潮席卷全球 <span class="src">P37–38</span>。</li>
+              </ul>
+            </div>
+
+            <!-- ==================== PART 3 ==================== -->
+            <div class="part-label">PART 3 · 工程建模工作流与 OR × AI 底层统一</div>
+            <h2>1.4 工程与 AI 建模的五步闭环工作流 <span class="src">P18–19</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：做 AI 建模不是“一步到位写公式”，而是像医生看病一样“反复复查微调”</div>
+              <p>很多新手以为学 AI 就是套一个现成公式算出答案就结束了。其实真实的工程与 AI 建模永远是一个<strong>闭环迭代过程</strong>：先诊断清楚到底要解决什么问题，再把它抽象成数学模型并收集数据，接着挑一个算法让计算机算出解，最后一定要<strong>检验这个解在现实里到底管不管用</strong>——如果效果不好（比如欠拟合或过拟合），就必须回到建模环节修改假设或补充数据，绝不能蒙眼上线！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec01/p018.png" alt="工程与 AI 建模五步闭环工作流原课件图" loading="lazy">
+              <figcaption><strong>图 6：工程与 AI 建模五步闭环工作流——最核心的灵魂是底部的验证分叉与右侧的 Modify the Model 反馈回路</strong> <span class="src">P18</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 6）：</strong>请顺着图中五个蓝色方框和菱形判断框，记住整门课每一章都会反复遵循的“五步舞步”：
+              <ol>
+                <li><strong>Identify the Problem（识别现实问题）</strong>：明确业务目标与约束（例如预测房价、规划配送路径、识别异常图片）。</li>
+                <li><strong>Formulate a Math Model and Collect Data（建立数学模型并收集数据）</strong>：牢记课件 P19 的金句——<strong>“模型永远只是现实世界的近似（Approximation）”</strong>。建模的真功夫在于抓住决定性矛盾、果断舍弃次要噪音。</li>
+                <li><strong>Identify a Solution Procedure and Obtain a Solution（设计求解算法并用计算机求解）</strong>：比如线性回归用正规方程或梯度下降、搜索问题用 A*、神经网络用反向传播 + Adam。</li>
+                <li><strong>Are model and Solution Valid?（检验模型与解是否有效？）</strong>：用独立测试集或现实业务指标做体检！如果答案是 <strong>No</strong>，就沿右侧箭头进入 <strong>Modify the Model（修正模型）</strong>，跳回第 2 步调整特征、换模型或加正则化，直到达标为止。</li>
+                <li><strong>Implement Solution（落地部署）</strong>：验证通过（<strong>Yes</strong>）后才正式部署到真实系统中产生价值。</li>
+              </ol>
+            </div>
+
+            <h2>1.5 OR × AI 底层大统一：Data → Optimization → Decision <span class="src">P75–85</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：什么是“最优化 $\min_{x\in X} f(x)$”？就像“在预算里挑最划算的方案”</div>
+              <p>看到数学符号 $\min_{x\in X} f(x)$ 千万别发怵！把它翻译成大白话只有三个零件：</p>
+              <ul>
+                <li><strong>决策变量 $x$</strong>：你能自由拧动的“旋钮”（比如买菜清单、送货路线、回归直线的斜率截距、神经网络里的权重参数）；</li>
+                <li><strong>可行域 $X$</strong>：你必须遵守的“规矩范围”（比如钱包预算不超过 100 元、送货不能超时、权重长度等于 1）；如果没有任何限制，就写作全空间 $X = \R^d$（$d$ 维实数空间）；</li>
+                <li><strong>目标函数 $f(x)$</strong>：给每一个方案打分的“扣分表”（代价/误差损失越小越好，所以前面写个 $\min$ 表示“找扣分最少的那个方案”）。</li>
+              </ul>
+              <p>神奇的是，无论是运筹学（OR）里的排班调度，还是今天万亿参数大模型的预训练，剥开外壳之后，<strong>底层全部都是同一个数学问题：$\min_{x\in X} f(x)$</strong>！</p>
+            </div>
+
+            <div class="box prin">
+              <div class="box-h"><span class="tag">贯穿全课的统一骨架</span><span>一切机器学习与深度学习皆可归结为一般优化问题</span><span class="src">P75, P77</span></div>
+              $$\min_{x \in X} \; f(x)$$
+              <table>
+                <thead>
+                  <tr><th>后续章节算法</th><th>决策变量 $x$（待调旋钮）</th><th>目标函数 $f(x)$（要压低的误差）</th><th>可行域 $X$（约束条件）</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td><strong>线性回归（Lec03）</strong></td><td>权重向量 $w \in \R^p$</td><td>均方误差 $\frac{1}{2n}\|Xw-y\|_2^2$</td><td>无约束 $\R^p$</td></tr>
+                  <tr><td><strong>LASSO 回归（Lec05）</strong></td><td>权重向量 $w \in \R^p$</td><td>均方误差 + $\ell_1$ 稀疏惩罚 $\lambda\|w\|_1$</td><td>无约束 $\R^p$（等价于 $\|w\|_1 \le t$）</td></tr>
+                  <tr><td><strong>支持向量机 SVM（Lec07）</strong></td><td>超平面参数 $(w, b)$</td><td>最大化分类间隔 $\frac{1}{2}\|w\|_2^2$</td><td>所有样本落在间隔外 $y_i(w^\top x_i+b)\ge 1$</td></tr>
+                  <tr><td><strong>主成分分析 PCA（Lec09）</strong></td><td>投影方向向量 $w \in \R^d$</td><td>最大化投影方差（最小化 $-w^\top S w$）</td><td>单位球面 $\|w\|_2 = 1$</td></tr>
+                  <tr><td><strong>深度神经网络 / 大模型（Lec10–18）</strong></td><td>全部层参数 $\theta$（可达千亿维）</td><td>交叉熵预测损失 $\mathcal{L}(\theta)$</td><td>无约束高维非凸空间</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec01/p077.png" alt="Data 到 Optimization 到 Decision 全景映射图" loading="lazy">
+              <figcaption><strong>图 7：Data → Optimization → Decision 全景图——现实数据的六种形态，一一对应六大现代优化理论分支</strong> <span class="src">P77</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 7）：</strong>右上角灰框醒目地挂着总纲 $\min_{x\in X} f(x)$，中间六条彩色水平连线揭示了为什么“数据长什么样，就决定了该用什么优化算法”：
+              <ol>
+                <li><strong>蓝线（Massive / High-Dimensional → Large-scale Optimization）</strong>：数据量上亿、特征维度上百万 → 需要<strong>大规模优化</strong>（如一阶梯度法、坐标下降，算不动求逆矩阵）；</li>
+                <li><strong>绿线（Streaming / Online → Stochastic / Online Optimization）</strong>：数据像水流一样实时涌来、无法一次全读进内存 → 催生<strong>随机/在线优化</strong>（例如 Lec04 的 SGD 随机梯度下降）；</li>
+                <li><strong>橙线（Noisy / Adversary → Robust Optimization）</strong>：数据带噪声甚至有人恶意投毒攻击 → 需要<strong>鲁棒优化</strong>（最坏情况极小极大 Minimax）；</li>
+                <li><strong>紫线（Privacy → Privacy-aware Learning）</strong>：医疗/金融数据不能泄露个人隐私 → 催生<strong>隐私保护学习</strong>（如差分隐私）；</li>
+                <li><strong>红线（Distributed / Decentralized → Distributed Optimization）</strong>：数据分散在全球多台服务器或手机上 → 催生<strong>分布式/联邦优化</strong>；</li>
+                <li><strong>灰线（Dynamic / Interactive → Dynamic Programming）</strong>：当前决策会影响下一秒的环境状态（如下棋、自动驾驶）→ 催生<strong>动态规划与强化学习</strong>（对应本课 Lec13–14）！</li>
+              </ol>
+            </div>
+
+            <h2>1.6 抢先看：优化器如何不断推高 AI 上限（Adam 与 Muon） <span class="src">P81–85</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：蒙着眼怎么最快走到山谷最低点？</div>
+              <p>既然所有 AI 训练都是求函数 $f(x)$ 的最小值，最朴素的办法叫<strong>梯度下降（Gradient Descent）</strong>：每一步感受脚下哪个方向最陡，就朝下坡迈一小步。但深度神经网络地形极其崎岖，于是科学家发明了两个大名鼎鼎的“超级下山器”：</p>
+              <ul>
+                <li><strong>Adam（2015，统治深度学习十年）</strong>：给下山装上了两样外挂——① <strong>惯性（动量 $s$）</strong>，防止在小坑里左右瞎晃；② <strong>按方向自动调步幅（自适应学习率 $1/\sqrt{r}$）</strong>，陡峭方向迈小步防冲过头，平坦方向迈大步加速前进！</li>
+                <li><strong>Muon（2024–2026，大模型时代新星）</strong>：专门针对神经网络隐藏层的二维权重矩阵设计，把动量矩阵做近似“正交化”，让矩阵各个方向的更新步调均匀一致，在 NanoGPT、Kimi K2 等大模型预训练中展现出惊人的加速效果！</li>
+              </ul>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec01/p081.png" alt="Adam 优化器伪代码与 ICLR 2015 论文原课件图" loading="lazy">
+              <figcaption><strong>图 8：Adam（ADAptive Momentum）——现代深度学习的十年基准优化器，本质仍是梯度下降的精妙变体</strong> <span class="src">P81</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课件红字与伪代码逐行精讲（图 8：零基础也能看懂 Adam 的 4 行核心公式）</div>
+              <p>右上角是两位传奇作者 Diederik P. Kingma 与 Jimmy Lei Ba（右下角为他们发表于 ICLR 2015、引用量超 20 万次的里程碑论文）。我们先把左侧伪代码里的陌生数学符号一个个翻译成白话（今天先混个脸熟，Lec04 和 Lec10 会彻底展开）：</p>
+              <ol>
+                <li><strong>初始化行</strong>：设定全局学习率（基础步长）$\epsilon &gt; 0$、两个历史记忆衰减系数 $\rho_1, \rho_2 \in (0,1)$（常取 $0.9$ 和 $0.999$）、防止除以零的小正数 $\delta \ge 0$（如 $10^{-8}$），并把一阶动量 $s$ 和二阶矩 $r$ 全部清零。</li>
+                <li><strong>采样与梯度估计</strong>：注意老师用红色删除线划掉了略显晦涩的子梯度写法 <code>Get g_t ∈ ∂f_t(x_t)</code>，换成了更直白的 <code>Gradient estimation: g (full/stochastic gradient)</code>——意思就是从训练集里抽一批样本 $(x_i, y_i)$，算出当前的下坡坡度（梯度）$g$。</li>
+                <li><strong>4 行红字核心迭代（每步计数器 $t = t + 1$）</strong>：
+                  <ul>
+                    <li><strong>更新一阶动量</strong>：$s = \rho_1 s + (1-\rho_1)g$ —— 把“过去积累的下坡惯性”占 $\rho_1$ 份，和“当前新坡度 $g$”占 $(1-\rho_1)$ 份加权平均；</li>
+                    <li><strong>更新二阶矩（梯度平方平均）</strong>：$r = \rho_2 r + (1-\rho_2)\, g \odot g$ —— 符号 $\odot$ 表示两个向量<strong>对应位置逐元素相乘</strong>，用来记录每个坐标方向上梯度有多“剧烈”；</li>
+                    <li><strong>冷启动偏差修正（Correction）</strong>：$s = \frac{s}{1-\rho_1^t},\; r = \frac{r}{1-\rho_2^t}$ —— 因为一开始 $s, r$ 是从 $0$ 启动的，前几步会偏小，除以 $1-\rho^t$ 把它拉回正常大小；</li>
+                    <li><strong>参数更新</strong>：$x_{t+1} = x_t - \frac{\epsilon}{\delta + \sqrt{r}}\, s$ —— 顺着动量 $s$ 的反方向下坡，同时除以 $\sqrt{r}$ 自动压小剧烈震荡方向的步长！</li>
+                  </ul>
+                </li>
+                <li><strong>看底部黄色高亮</strong>：<code>A variant of gradient descent</code>——千万别被酷炫的名字吓到，Adam 归根结底依然是<strong>梯度下降的现代变体</strong>！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec01/p085.png" alt="Muon 优化器与大模型时代学术观察原课件图" loading="lazy">
+              <figcaption><strong>图 9：Muon: Adam in LLM Era——2024 年末由独立博客与开源竞赛杀出的大模型矩阵优化器</strong> <span class="src">P85</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 9）：</strong>这张紧贴 2024–2026 最前沿的课件一箭双雕，同时讲了<strong>最新算法突破</strong>与<strong>当代 AI 科研文化</strong>：
+              <ul>
+                <li><strong>看右侧 Keller Jordan 博客与 Algorithm 2 Muon</strong>：Muon 专为神经网络隐藏层的<strong>二维权重矩阵参数</strong>而设计，只有极简的 4 步循环：
+                  <ol>
+                    <li>计算当前步梯度矩阵 $G_t \leftarrow \nabla_\theta \mathcal{L}_t(\theta_{t-1})$；</li>
+                    <li>累积动量矩阵 $B_t \leftarrow \mu B_{t-1} + G_t$（$\mu$ 为动量系数）；</li>
+                    <li><strong>最神奇的一步</strong>：$O_t \leftarrow \text{NewtonSchulz5}(B_t)$——用 5 步纯矩阵乘法的牛顿-舒尔茨迭代，在 GPU 上极快地把动量矩阵近似<strong>正交化</strong>（把所有非零奇异值拉平到接近 1，防止某几个大方向垄断整个矩阵的更新！）；</li>
+                    <li>按学习率 $\eta$ 更新参数 $\theta_t \leftarrow \theta_{t-1} - \eta O_t$。</li>
+                  </ol>
+                  它在 NanoGPT 与 CIFAR-10 训练速度竞赛中连破世界纪录，并已被纳入 PyTorch 及顶级大模型预训练实践。
+                </li>
+                <li><strong>看左侧 X/Twitter 截图</strong>：Keller Jordan 犀利地指出，如今不少顶会论文存在夸大宣传甚至“用测试集调参”的乱象；真正经得起检验的硬核突破（比如 Muon），往往诞生于公开透明的开源代码、真刀真枪的基准竞速与可复现的工程实证之中——这也是我们做研究与学习时最应坚守的科学态度！</li>
+              </ul>
+            </div>
+
+            <!-- ==================== PART 4 ==================== -->
+            <div class="part-label">PART 4 · AI 学术生态与课程实践要求</div>
+            <h2>1.7 AI 学术界“行当”特点与课程考核规则 <span class="src">P5, P44–56, P66, P90–93</span></h2>
+
+            <div class="box def">
+              <div class="box-h"><span class="tag">学科指南</span><span>AI 领域发表文化、工具栈与本课程考核细则</span><span class="src">P5, P45–56, P90–93</span></div>
+              <ul>
+                <li><strong>快节奏顶会主导</strong> <span class="src">P45–55</span>：不同于传统数学、管理科学以长周期期刊为主，AI 发展日新月异，普遍采用<strong>“先挂 arXiv 预印本抢首发 → 投顶会（审稿 3–4 个月）→ OpenReview 公开评审”</strong>模式。核心顶会包括机器学习三大顶会 <strong>NeurIPS / ICML / ICLR</strong>、计算机视觉顶会 <strong>CVPR / ICCV</strong>、综合顶会 <strong>AAAI</strong>；核心期刊包括 <strong>JMLR / TPAMI</strong>；国内常参考 <strong>CCF-A/B/C</strong> 目录。</li>
+                <li><strong>产学边界模糊</strong> <span class="src">P66</span>：因为大模型需要海量数据与数万张 GPU 集群，很多里程碑式成果直接出自企业级研究实验室（Google DeepMind、OpenAI、Meta AI、阿里云 Qwen、月之暗面 Kimi、DeepSeek 等）。</li>
+                <li><strong>编程环境与“一键复现”铁律</strong> <span class="src">P5, P90–93</span>：主力工具栈为 <code>Python + Anaconda + JupyterLab</code>，核心库包括 <code>NumPy</code>（矩阵计算）、<code>Pandas</code>（表格处理）、<code>Matplotlib</code>（绘图）、<code>Scikit-Learn</code>（传统 ML）与 <code>PyTorch</code>（深度学习）。所有编程作业提交 <code>.ipynb</code> 文件前，务必执行 <code>Restart Kernel and Run All Cells</code>，保证从头到尾一键无报错运行通过！</li>
+                <li><strong>总评成绩构成与考试规则</strong> <span class="src">P5, Lec18 P106</span>：平时作业 <strong>25%</strong> + 期中考试 <strong>20%</strong> + 期末考试 <strong>40%</strong> + 课堂 Quiz <strong>15%</strong> + 作业 Bonus <strong>5%</strong>，总评按 $\min(100, \text{各项之和})$ 计算。期末考试闭卷 120 分钟（不可用计算器），但<strong>允许携带一张 A4 纸正反面 Cheatsheet</strong>，前半学期（Lec01–09）占约 <strong>40%</strong>，后半学期（Lec10–18）占约 <strong>60%</strong>；原课件标为 <strong><code>(Supplement)</code> / <code>Appendix</code> / <code>期末不考察</code> 与 Guest Lecture 均不考</strong>（本站已全部用紫色标签标出并支持一键折叠，完整汇总见 <a href="exam-prep.html">期末冲刺页</a>）。</li>
+              </ul>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">零基础自测：如果有人说“人工智能就是深度学习，深度学习就是人工智能”，这句话错在哪里？<span class="src">P23, P40</span></div>
+              <div class="a"><div class="a-body">
+                <p><strong>错在把包含关系说成了等价关系！</strong>正确关系是严格嵌套的同心圆：<strong>人工智能（AI）$\supset$ 机器学习（ML）$\supset$ 深度学习（DL）</strong>。AI 还包含大量不依赖神经网络的方法，例如基于显式状态图的规则搜索算法（BFS/A*）、专家系统，以及传统机器学习中的线性回归、SVM、决策树、K-Means 和 PCA；深度学习只是机器学习中基于深层神经网络的一个分支（尽管它是当下最耀眼的主流）。</p>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">为什么 1970 年代与 1980 年代末会爆发两次“AI 寒冬”？这与今天深度学习的成功形成了怎样的对比？<span class="src">P30, P33–37</span></div>
+              <div class="a"><div class="a-body">
+                <p>两次寒冬的共同根源在于<strong>过度依赖人类手工编写逻辑规则与常识知识</strong>（第一波符号推理 + 第二波专家系统）：真实世界的常识既海量又充满模糊性与例外，人工穷举和持续升级维护（如 XCON 专家系统）的成本令人无法承受，算法缺乏从数据中自动归纳与泛化的能力，同时还受限于当年孱弱的算力与稀缺的数据量。</p>
+                <p>而 2012 年 AlexNet 引爆的现代深度学习则依靠<strong>海量数据 + 端到端自动特征学习 + GPU 大规模并行算力 + 可扩展架构（CNN / Transformer）</strong>四轮驱动，让模型直接从数据中自我习得表示与规律，彻底打破了人工规则的天花板。</p>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">从运筹学与数学建模视角看，为什么说“掌握优化 $\min_{x\in X} f(x)$ 就抓住了所有机器学习算法的骨架”？<span class="src">P18, P75–85</span></div>
+              <div class="a"><div class="a-body">
+                <p>因为几乎所有机器学习和深度学习算法的“训练过程”，本质上都是在给定可行域 $X$ 内寻找一组最优模型参数 $x$，使预测误差（目标函数 $f(x)$）达到最小。不同数据形态（大规模、流式在线、带噪对抗、隐私、分布式、动态交互）直接催生了对应的优化算法分支，而从梯度下降到 SGD、Adam 再到 Muon 的每一次优化器演进，都在直接推动 AI 训练效率与能力边界的跃升。</p>
+              </div></div>
+            </div>
+
+            <h2>★ 本讲速记</h2>
+            <div class="recap">
+              <div class="card">
+                <h4>概念与七十年历史脉络</h4>
+                <p><strong>AI $\supset$ ML $\supset$ DL</strong>；1950 图灵测试（4+2 能力）→ 1956 达特茅斯会议 → 逻辑推理/专家系统两次寒冬 → 1990s 统计学习 → 2012 AlexNet → 2017 Transformer → LLM 时代。</p>
+              </div>
+              <div class="card">
+                <h4>贯穿全课的建模与优化骨架</h4>
+                <p>五步闭环：识别问题 → 建模型采数据 → 算求解 → 验证（不通过则修正模型！）→ 部署；统一核心：<strong>$\min_{x\in X} f(x)$</strong>，Adam（动量+自适应步长）与 Muon（矩阵正交化）都是梯度下降家族的现代演进。</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

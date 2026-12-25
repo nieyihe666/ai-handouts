@@ -1,0 +1,429 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>15–18 Transformer、MicroGPT 与 LLM 基础 · 人工智能讲义</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/mathjax-config.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <script src="../assets/nav-data.js"></script>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/app.js"></script>
+  <script defer src="../assets/widgets.js"></script>
+</head>
+<body>
+  <div class="VPDocLayout">
+    <main class="VPDocMain">
+      <div class="VPDocContainer">
+        <div class="content-container">
+          <article class="vp-doc">
+            <div class="lec-kicker">ARTIFICIAL INTELLIGENCE · LECTURES 15 &amp; 18</div>
+            <h1>Transformer、MicroGPT 与大语言模型基础（零基础详讲版）</h1>
+            <p class="lead">
+              本讲压轴收官全学期课程，完整整合 <strong>Lec15</strong>、<strong>Lec18</strong> 与 <strong><code>microgpt.ipynb</code></strong>，收录<strong>全部 20 张满宽高清原课件架构图、论文原图与课堂手算板书</strong>！期末样卷封面特别预警：<strong>“本学期新增 LLM / Transformer 内容，极可能出现在期末大题中！”</strong>哪怕你此前完全不懂 ChatGPT 背后的原理，本讲也会从“图书馆查资料”的零基础生活比喻讲起，带你一步步吃透 <strong>RNN/Seq2Seq 瓶颈 → QKV 缩放点积自注意力 → Multi-Head Attention → 残差连接与 LayerNorm/RMSNorm → Transformer Decoder</strong>，并逐行翻译 Lec18 全部 <strong>6 页手算板书（Attention 维度与输出、先 Softmax 再清零陷阱、MicroGPT 4,192 参数逐项累加与 GPT-2 Small 对比）</strong>，最后直通 <strong>$C \approx 6ND$ 算力公式与 Kaplan vs Chinchilla Scaling Laws</strong>！
+            </p>
+            <div class="chips">
+              <span class="chip">来源：Lec15 (91页) + Lec18 (108页) + microgpt.ipynb</span>
+              <span class="chip">收录全部 20 张满宽高清原图与板书逐行翻译</span>
+              <span class="chip">1 个交互演示</span>
+              <span class="chip">零基础精读约 75 分钟</span>
+            </div>
+            <div class="ctrl">
+              <button class="btn" id="toggleAllQA" type="button">展开全部答案</button>
+              <span class="ctrl-legend">期末高危新增大题区！务必吃透 Lec18 P36–42 全部手算与参数板书 · 点击任意大图可进一步全屏放大</span>
+            </div>
+
+            <p><strong>本讲结构</strong>：① 语言模型本质与 RNN / Seq2Seq 两大死穴 → ② 注意力机制（Attention）与 QKV 缩放点积自注意力 → ③ Transformer 全景、多头注意力（参数量为何恒为 $4d^2$）、残差连接与 LayerNorm vs BatchNorm → ④ Lec18 全套 6 页必考手算板书（Attention 维度/值手算 + MicroGPT 4,192 参数逐行推演）→ ⑤ 大模型训练四阶段、$C\approx 6ND$ 算力估算与 Kaplan vs Chinchilla Scaling Laws。</p>
+
+            <!-- ==================== PART 1 ==================== -->
+            <div class="part-label">PART 1 · 从 RNN/SEQ2SEQ 瓶颈到注意力机制的诞生</div>
+            <h2>15.1 语言模型、RNN 的串行诅咒与 Seq2Seq 信息瓶颈 <span class="src">Lec15 P17–36</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：ChatGPT 干的其实只有一件极朴素的事——“词语接龙”！</div>
+              <p>所有现代大语言模型（GPT、DeepSeek、Gemini）最底层的核心任务，叫做<strong>自回归下一个词预测（Next-Token Prediction）</strong>：给定前面已经说出来的词 $w_1, w_2, \dots, w_{t-1}$，预测下一个词 $w_t$ 的概率分布 $P(w_t \mid w_1,\dots,w_{t-1})$，整句话的概率由条件概率链式法则连乘而成：$P(w_1,\dots,w_T) = \prod_{t=1}^T P(w_t \mid w_1,\dots,w_{t-1})$。</p>
+              <p>在 2017 年 Transformer 横空出世之前，科学家主要用 <strong>RNN（循环神经网络）</strong> 处理句子。但 RNN 就像一个<strong>记忆力很差且只能逐字慢读的翻译官</strong>：① 必须读完第 1 个字才能读第 2 个字，10000 块 GPU 也只能干瞪眼排队（<strong>无法并行训练</strong>）；② 把整篇英文读完后，必须把所有意思硬塞进最后一个固定大小的脑容量向量里再开始翻译中文（<strong>长程信息瓶颈</strong>），句子一长，开头讲了啥早就忘光了！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec15/p019.png" alt="RNN 循环神经网络按时间步串行展开结构图" loading="lazy">
+              <figcaption><strong>图 1：RNN（循环神经网络）按时间步展开结构——隐状态 $h_t$ 严格依赖上一步 $h_{t-1}$，串行慢且长距离易梯度消失</strong> <span class="src">Lec15 P19</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 1）：</strong>看图 1 中横向一格一格传递的箭头：$h_t = f(W_h h_{t-1} + W_x x_t)$。这就暴露了 RNN 的两大死穴：① <strong>必须严格按时间步串行计算</strong>，想算第 100 个词必须死等前 99 步全部算完，白白浪费现代 GPU 上万个并行核心；② 反向传播时梯度要沿着时间轴逆向连乘 100 次 $W_h$，就像第 12 讲讲过的 $0.5^{100}$ 那样迅速<strong>梯度消失</strong>，根本记不住几十个词以前的主语！
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec15/p025.png" alt="传统 Seq2Seq 编码器-解码器机器翻译架构图" loading="lazy">
+              <figcaption><strong>图 2：传统 Seq2Seq（编码器–解码器）架构——整句源文被迫压扁进中间唯一一个定长瓶颈向量</strong> <span class="src">Lec15 P25</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 2）：</strong>在经典机器翻译架构 Seq2Seq 中，左侧 Encoder RNN 读完整个源语言句子后，只把<strong>最后一个隐状态向量</strong>（中间那个孤独的圆点）交给右侧 Decoder RNN 去生成译文。这好比让你把一整页《红楼梦》读一遍，然后把书收走，逼你光凭脑子里的一句话总结去逐字翻译成英文——信息瓶颈极其严重！
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec15/p032.png" alt="带注意力机制 Attention 的 Seq2Seq 动态回看源文图" loading="lazy">
+              <figcaption><strong>图 3：Attention 革命——翻译每个词时动态算一套“聚焦权重 $\alpha$”，随时回头翻看源文最相关的词！</strong> <span class="src">Lec15 P32</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 3）：</strong>注意力机制（Attention）彻底打破了“收走原文”的荒唐限制！翻译到第 $t$ 个词时，Decoder 拿着当前的查询状态去跟源文<strong>每一个位置</strong>逐一比对相关性，通过 $\softmax$ 算出一组加起来等于 $1$ 的注意力权重 $\alpha$（比如翻译“苹果”时给源文 <code>apple</code> 分配 0.92 权重），再把源文所有位置的信息按权重加权平均取出来。
+              <p>紧接着科学家们灵光一闪：<strong>既然 Attention 已经能把句子里任意两个相隔千里的词用 $O(1)$ 一步直连，那我们干嘛还要留着又慢又难并行的 RNN 呢？</strong>于是 2017 年 Google 抛弃一切循环结构，发表了改写人类历史的论文——<strong>《Attention Is All You Need》（Transformer）</strong>！</p>
+            </div>
+
+            <!-- ==================== PART 2 ==================== -->
+            <div class="part-label">PART 2 · SELF-ATTENTION、MULTI-HEAD 与 TRANSFORMER DECODER 积木</div>
+            <h2>15.2 QKV 自注意力、为什么除以 $\sqrt{d_k}$、多头注意力与 Add &amp; Norm <span class="src">Lec15 P37–65</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：把 Q、K、V 想象成“去图书馆借书”！</div>
+              <p>初学者看到 $Q, K, V$ 三个大字母常常一头雾水，其实它们就是你去图书馆查资料的三样东西：</p>
+              <ul>
+                <li><strong>$Q$（Query，查询）</strong>：你脑子里想找的主题关键词（比如“我想找跟‘法国首都’相关的信息”）；</li>
+                <li><strong>$K$（Key，索引标签）</strong>：书架上每一本书书脊上贴的标签（用来和你的 $Q$ 做点积配对打分：点积越大越匹配！）；</li>
+                <li><strong>$V$（Value，书里的正文内容）</strong>：把每本书的匹配分数过一遍 $\softmax$ 变成百分比权重后，按比例把书里真正的干货内容 $V$ 综合抄进你的笔记本！</li>
+              </ul>
+              <p>所谓<strong>自注意力（Self-Attention）</strong>，就是句子里的<strong>每一个词（token）</strong>自己同时生成一份 $(q, k, v)$，让句子里所有词两两互相查询、互相补充上下文（比如“它太重了我搬不动”里的“它”，通过自注意力就能立刻查到前面提到的“石头”！）。</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec15/p039.png" alt="Self-Attention 中的 QKV 线性投影与两两交互流程图" loading="lazy">
+              <figcaption><strong>图 4：Self-Attention 核心流程——每个输入词向量 $x_i$ 经 $W_Q, W_K, W_V$ 变出 $(q_i, k_i, v_i)$，打分后加权融合 $v$</strong> <span class="src">Lec15 P39</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 4）：</strong>给定包含 $n$ 个 token 的输入矩阵 $X \in \R^{n\times d}$（每行是一个 $d$ 维词向量），我们用三个可学习的投影矩阵 $W_Q, W_K, W_V$ 一次性算出所有词的查询、键、值矩阵：$Q = XW_Q,\; K = XW_K,\; V = XW_V$。接着把所有词两两做点积 $QK^\top \in \R^{n\times n}$ 得到 $n\times n$ 相关性打分表，除以 $\sqrt{d_k}$ 缩放后按行做 $\softmax$，最后乘以 $V$ 得到融合了全局上下文的新词向量！而且<strong>整套运算全是矩阵乘法，GPU 一步并行算完！</strong>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec15/p045.png" alt="Attention Is All You Need 论文原图 Scaled Dot-Product 与 Multi-Head Attention" loading="lazy">
+              <figcaption><strong>图 5：Transformer 论文原图——左：Scaled Dot-Product Attention；右：Multi-Head Attention 多头并行拼接</strong> <span class="src">Lec15 P45</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 5）：</strong>紧盯左图（Scaled Dot-Product Attention）中的 <code>Scale</code>（除以 $\sqrt{d_k}$）和 <code>Mask (opt.)</code>（因果掩码）这两个必考模块，再看右图（Multi-Head Attention）：它不是只算一套注意力，而是把 $d$ 维向量切成 $h$ 份（每份维度 $d_k = d/h$），开 $h$ 个独立的“注意力头”各自并行计算，最后把 $h$ 个结果横向拼接（Concat）恢复成 $d$ 维，再乘一个输出投影矩阵 $W_O \in \R^{d\times d}$ 融合信息！
+            </div>
+
+            <div class="box def">
+              <div class="box-h"><span class="tag">核心公式与高频考点</span><span>Scaled Dot-Product Self-Attention &amp; Multi-Head Attention</span><span class="src">Lec15 P39–59</span></div>
+              $$\operatorname{Attention}(Q, K, V) = \softmax\!\left(\frac{QK^\top}{\sqrt{d_k}}\right) V.$$
+              <ul>
+                <li><strong>必背问答 1：为什么要除以 $\sqrt{d_k}$？</strong>假设 $q, k \in \R^{d_k}$ 的每个分量独立、均值 $0$、方差 $1$，那么点积 $q^\top k = \sum_{i=1}^{d_k} q_i k_i$ 的方差高达 <strong>$d_k$</strong>！当 $d_k$ 很大时，点积数值会变得极大或极小，送进 $\softmax$ 后输出会极端趋近于 $(1, 0, 0, \dots)$（进入 $\softmax$ 导数为 $0$ 的饱和平台区），引发严重的<strong>梯度消失</strong>！除以 $\sqrt{d_k}$ 正好把方差拉回 $1$，保证训练稳定。</li>
+                <li><strong>必背问答 2：什么是因果掩码（Causal Masking）？</strong>在 GPT 自回归预测下一个词时，第 $i$ 个位置只能看到自己和之前的词（$j \le i$），绝对不能偷看后面的未来答案（$j &gt; i$）！做法是在 <strong>$\softmax$ 之前</strong>把上三角未来位置（$j &gt; i$）的打分全部设为 <strong>$-\infty$</strong>，经过 $e^{-\infty} = 0$ 后，未来词的注意力权重严格变为 $0$，且剩下的可见位置权重之和依然严格等于 $1$！</li>
+                <li><strong>必背问答 3：增加多头数量 $h$ 会增加参数量吗？（Lec15 P47 课堂 Quiz！）</strong><strong>不会！</strong>每个头的 $W_Q^{(i)}, W_K^{(i)}, W_V^{(i)} \in \R^{d \times (d/h)}$，单个头有 $3d(d/h)$ 个参数，$h$ 个头加起来恰好是 $h \cdot 3d(d/h) = 3d^2$，再加上最终融合矩阵 $W_O \in \R^{d\times d}$（$d^2$ 个参数），<strong>MHA 总参数量恒为 $4d^2$，与头数 $h$ 完全无关！</strong></li>
+              </ul>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec15/p051.png" alt="原始 Transformer 编码器-解码器完整架构图" loading="lazy">
+              <figcaption><strong>图 6：原始 Transformer（Encoder–Decoder）完整全景图——输入须叠加位置编码（Positional Encoding）</strong> <span class="src">Lec15 P51</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 6）：</strong>因为自注意力把所有词一视同仁地两两算点积，本身<strong>分不清“狗咬人”和“人咬狗”的词序先后</strong>（置换等变性），所以图 6 底部在词嵌入送入网络前，必须加上<strong>位置编码（Positional Encoding）</strong>告诉模型每个词排在第几位！此外，原始论文左侧是用于理解源文的 Encoder（无因果掩码），右侧是用于生成译文的 Decoder（带因果掩码）；而今天的 <strong>GPT / LLaMA / DeepSeek / MicroGPT</strong> 全部只保留了右侧极简强大的 <strong>Decoder-Only 架构</strong>！
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec15/p053.png" alt="Multi-Head Attention 多头拼接再乘 WO 矩阵流图解" loading="lazy">
+              <figcaption><strong>图 7：多头注意力矩阵流（Illustrated Transformer）——不同头各司其职捕捉句法、指代与语义关系</strong> <span class="src">Lec15 P53</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 7）：</strong>为什么要把 $d$ 维切分成多个头，而不是只用 1 个大头？因为现实句子的依赖关系是<strong>多维度</strong>的！比如预测 “The capital of France is ___” 时，一个头可以专门盯住国家名 <code>France</code>，另一个头专门盯住关键词 <code>capital</code>，各自算出子空间注意力后再拼起来乘以 $W_O$ 汇总，就能稳稳输出 <code>Paris</code>！
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec15/p060.png" alt="ResNet 残差连接梯度直通高速公路示意图" loading="lazy">
+              <figcaption><strong>图 8：稳定深层 Transformer 的 Trick 1——残差连接（Residual Connection：$x + F(x)$）打造梯度高速公路</strong> <span class="src">Lec15 P60</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 8）：</strong>当 Transformer 堆到几十上百层时，直接层层相乘同样会遭遇梯度消失。<strong>残差连接（Add）</strong>把每一层的输出改成 $y = x + F(x)$（加一条把输入 $x$ 原封不动跨层直连到输出的旁路）：反向传播求导时 $\frac{\partial y}{\partial x} = I + \frac{\partial F(x)}{\partial x}$，哪怕主分支 $\frac{\partial F}{\partial x}$ 很小，那个恒等于单位阵 $I$ 的“绿色直通通道”也能把上游梯度无损直接传回最底层！
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec15/p063.png" alt="BatchNorm 与 LayerNorm 归一化维度几何对比图" loading="lazy">
+              <figcaption><strong>图 9：稳定深层 Transformer 的 Trick 2——BatchNorm（跨样本）vs LayerNorm（单 token 跨特征维）对比</strong> <span class="src">Lec15 P63</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 9）：</strong>为什么 CNN 爱用 BatchNorm，而大模型（NLP / Transformer）清一色改用 <strong>LayerNorm（或 RMSNorm）</strong>？看图 9 的蓝色高亮切片就瞬间秒懂：
+              <ul>
+                <li><strong>BatchNorm</strong> 沿着 Batch（样本）维度跨多张图求均值方差——但文本句子长短不一，而且大模型推理时常常每次只生成 1 条样本，根本凑不出稳定的批统计量！</li>
+                <li><strong>LayerNorm</strong> 只在<strong>单个 token 向量自己内部的 $d$ 个特征维</strong>上求均值方差做标准化（再乘可学习的 $d$ 维缩放 $\gamma$ 和平移 $\beta$，共 $2d$ 个参数），<strong>完全不依赖 batch 大小</strong>，训练和推理行为完全一致！</li>
+                <li><strong>RMSNorm（LLaMA / MicroGPT 采用）</strong>：更进一步连“减均值”和平移 $\beta$ 都省了，直接除以均方根 $\sqrt{\frac{1}{d}\sum x_i^2 + \epsilon}$，速度更快且效果一样稳（在 MicroGPT 中甚至不设可学习缩放参数，故 RMSNorm 参数量为 $0$！）。</li>
+              </ul>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec15/p064.png" alt="现代 GPT 风格 Transformer Decoder Block 完整积木结构图" loading="lazy">
+              <figcaption><strong>图 10：现代大语言模型（GPT / LLaMA / DeepSeek）的标准积木——Transformer Decoder Block</strong> <span class="src">Lec15 P64</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 10）：</strong>把前面所有积木拼到一起，就是一整块 <strong>Transformer Decoder Block</strong>：内部就只有两大子层——① <strong>Masked Multi-Head Self-Attention</strong>（负责<strong>跨词交流信息</strong>）+ Add &amp; Norm；② <strong>Position-wise FFN（$d \to 4d \to d$ 两层 MLP）</strong>（负责<strong>每个词自己消化思考</strong>）+ Add &amp; Norm！把这样一块积木重复堆叠 $L$ 层（GPT-2 Small 堆 12 层，MicroGPT 堆 1 层），最后接一个线性分类头（<code>lm_head</code>）输出词表上每个词的概率，就是完整的大语言模型！
+            </div>
+
+            <!-- ==================== PART 3 ==================== -->
+            <div class="part-label">PART 3 · LEC18 必考 6 页核心手算板书：SELF-ATTENTION 与 MICROGPT 4,192 参数拆解</div>
+            <h2>15.3 必考例题 1：Self-Attention 矩阵维度、数值手算与“先 Softmax 再清零”陷阱 <span class="src">Lec18 P36–38</span></h2>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec18/p036.png" alt="Lec18 Self-Attention 手算例题原题与先 Softmax 再清零思考题" loading="lazy">
+              <figcaption><strong>图 11：Lec18 课堂必考例题 1 原题——$n=3, d=16, h=8$ 的 Multi-Head Self-Attention 维度与数值手算</strong> <span class="src">Lec18 P36</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 读题拆解与标题大坑解析（图 11：先做 Softmax 再清零，结果一样吗？）</div>
+              <ol>
+                <li><strong>先读清老师圈出的全部已知条件</strong>：序列长度（token 个数）$n = 3$，总隐藏维 $d = 16$，注意力头数 $h = 8$（每个头均分维度，因此单头维度 $d_k = 16 / 8 = \mathbf{2}$！）；蓝圈标出第 2 个位置的查询向量 $q_2 = (1, 0)$；红圈标出三个位置的 Key 向量 $k_1 = (\sqrt{2}\ln 2, 0),\; k_2 = (0, 1),\; k_3 = (0, -1)$；黑圈标出三个 Value 向量 $v_1 = (2, 0),\; v_2 = (0, 2),\; v_3 = (4, 4)$。</li>
+                <li><strong>立刻回答幻灯片标题的必考概念坑：“做因果掩码时，先做 Softmax 再把未来位置权重清零，和先置 $-\infty$ 再做 Softmax，结果一样吗？”</strong>
+                  <p style="margin:6px 0;"><strong>绝对不一样！</strong>以本题第 2 个位置（不能看未来的第 3 个位置）为例：</p>
+                  <ul>
+                    <li><strong>错误做法（先 Softmax 再清零）</strong>：先算出全局权重 $(\frac{1}{2}, \frac{1}{4}, \frac{1}{4})$，再强行把第 3 位清零得 $(\frac{1}{2}, \frac{1}{4}, 0)$——<strong>权重加起来只剩 $\frac{3}{4} \ne 1$！</strong>破坏了概率分布归一化！</li>
+                    <li><strong>正确做法（先将未来打分置为 $-\infty$ 再做 Softmax）</strong>：打分变成 $(\ln 2,\; 0,\; -\infty)$，再取指数归一化：
+                      $$\softmax(\ln 2, 0, -\infty) = \frac{(e^{\ln 2},\; e^0,\; e^{-\infty})}{2 + 1 + 0} = \left(\frac{2}{3},\; \frac{1}{3},\; 0\right).$$
+                      未来位置权重严格为 $0$，且可见位置权重之和 $\frac{2}{3} + \frac{1}{3} = \mathbf{1}$！</li>
+                  </ul>
+                </li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec18/p037.png" alt="Lec18 板书 1：Multi-Head Self-Attention 所有中间矩阵形状逐步核对" loading="lazy">
+              <figcaption><strong>图 12：Lec18 手写板书 1——第 1 问完整答案：从输入 $X \in \R^{3\times 16}$ 到 8 头拼接 $\R^{3\times 16}$ 五步维度全核对</strong> <span class="src">Lec18 P37</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 12：矩阵乘法维度链条绝不出错秘诀！）</div>
+              <p>记住线性代数铁律：$(a \times b)$ 矩阵乘 $(b \times c)$ 矩阵得到 $(a \times c)$ 矩阵！对照老师红蓝笔写的 5 步编号：</p>
+              <ol>
+                <li><strong>① 输入矩阵 $X$</strong>：$n=3$ 个词，每个词 $d=16$ 维，按行排列得 $X \in \R^{3\times 16}$。</li>
+                <li><strong>② 单头投影矩阵与 $Q, K, V$（红圈高亮）</strong>：因为 $h=8$ 个头均分 $d=16$，每个头只分到 $d_k = 16/8 = 2$ 维！要从 $16$ 维压到 $2$ 维，三个单头投影矩阵必须满足 $W_Q, W_K, W_V \in \R^{16\times 2}$。于是：
+                  $$Q = X W_Q \in \R^{3\times 2}, \qquad K = X W_K \in \R^{3\times 2}, \qquad V = X W_V \in \R^{3\times 2}.$$</li>
+                <li><strong>③ 注意力权重矩阵 $S$</strong>：$Q$ 是 $3\times 2$，$K^\top$ 是 $2\times 3$，相乘得 $QK^\top \in \R^{3\times 3}$；除以 $\sqrt{d_k}$ 并逐行做 $\softmax$ 不改变形状，故注意力权重矩阵 $S = \softmax(QK^\top / \sqrt{d_k}) \in \R^{3\times 3}$。</li>
+                <li><strong>④ 单头输出（右上角红笔）</strong>：$S \in \R^{3\times 3}$ 乘以 $V \in \R^{3\times 2}$，得到单头输出 $\text{output} = SV \in \R^{3\times 2}$。</li>
+                <li><strong>⑤ 8 个头横向拼接（右上角蓝笔 <code>concatenate</code>）</strong>：8 个形状均为 $3\times 2$ 的单头输出并排拼在一起，列数 $2 \times 8 = 16$，完美回到原始形状 <strong>$\R^{3\times 16}$</strong>！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec18/p038.png" alt="Lec18 板书 2：第 2 个位置缩放点积、Softmax 权重与加权输出手算全过程" loading="lazy">
+              <figcaption><strong>图 13：Lec18 手写板书 2——第 2 问完整答案：算缩放点积 $(\ln 2, 0, 0)$ → Softmax $(\frac{1}{2}, \frac{1}{4}, \frac{1}{4})$ → 输出 $(2, \frac{3}{2})$！</strong> <span class="src">Lec18 P38</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 13：三步手算 Attention 数值全流程）</div>
+              <p>右上角红框先写出总公式 $\softmax\!\left(\frac{QK^\top}{\sqrt{d_k}}\right)V$，接着按红、蓝、黑三色笔分三步手算（本题为无掩码双向自注意力）：</p>
+              <ol>
+                <li><strong>① 红笔算缩放点积分数 $\frac{q_2 K^\top}{\sqrt{2}}$</strong>：把 $k_1, k_2, k_3$ 竖着排成 $2\times 3$ 矩阵 $K^\top = \begin{pmatrix}\sqrt{2}\ln 2 &amp; 0 &amp; 0\\ 0 &amp; 1 &amp; -1\end{pmatrix}$，与行向量 $q_2 = (1, 0)$ 相乘再除以 $\sqrt{2}$：
+                  <ul>
+                    <li>对 $k_1$：$\frac{1\cdot \sqrt{2}\ln 2 + 0\cdot 0}{\sqrt{2}} = \mathbf{\ln 2}$；</li>
+                    <li>对 $k_2$：$\frac{1\cdot 0 + 0\cdot 1}{\sqrt{2}} = \mathbf{0}$；</li>
+                    <li>对 $k_3$：$\frac{1\cdot 0 + 0\cdot (-1)}{\sqrt{2}} = \mathbf{0}$；</li>
+                  </ul>
+                  得到缩放打分向量 <strong>$(\ln 2,\; 0,\; 0)$</strong>！</li>
+                <li><strong>② 蓝笔套 $\softmax$ 变概率权重</strong>：利用 $e^{\ln 2} = 2$ 与 $e^0 = 1$：
+                  $$S_2 = \softmax(\ln 2, 0, 0) = \frac{(e^{\ln 2},\; e^0,\; e^0)}{e^{\ln 2} + e^0 + e^0} = \frac{(2,\; 1,\; 1)}{2 + 1 + 1} = \left(\frac{1}{2},\; \frac{1}{4},\; \frac{1}{4}\right).$$</li>
+                <li><strong>③ 黑笔乘 $V$ 做加权求和</strong>：把三个 Value 向量排成 $3\times 2$ 矩阵 $V = \begin{pmatrix}2 &amp; 0\\ 0 &amp; 2\\ 4 &amp; 4\end{pmatrix}$：
+                  <ul>
+                    <li>第 1 维：$\frac{1}{2}\times 2 + \frac{1}{4}\times 0 + \frac{1}{4}\times 4 = 1 + 0 + 1 = \mathbf{2}$；</li>
+                    <li>第 2 维：$\frac{1}{2}\times 0 + \frac{1}{4}\times 2 + \frac{1}{4}\times 4 = 0 + \frac{1}{2} + 1 = \mathbf{\frac{3}{2}\; (1.5)}$！</li>
+                  </ul>
+                  最终精确输出向量为 <strong>$(2,\; \frac{3}{2})$</strong>！（注意：你可以用下方交互器直接验证此答案！）</li>
+              </ol>
+            </div>
+
+            <h2>15.4 必考例题 2：MicroGPT（4,192 参数）vs GPT-2 Small（124.4M）参数量逐行拆解 <span class="src">Lec18 P40–42</span></h2>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec18/p040.png" alt="MicroGPT 与 GPT-2 Small 模型配置与参数量计算题目对照表" loading="lazy">
+              <figcaption><strong>图 14：Lec18 课堂必考例题 2 原题——MicroGPT（4,192 参数）与 GPT-2 Small 配置细节对照表</strong> <span class="src">Lec18 P40</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 看清四个超参数与三处易错细节（图 14）</div>
+              <p>老师用红圈标出了四个核心字母：<strong>$V$</strong>（词表大小）、<strong>$T$</strong>（最大位置/上下文长度）、<strong>$d$</strong>（嵌入/隐藏宽度）、<strong>$L$</strong>（Transformer 块数/层数）。做此类参数量统计大题，<strong>考场必须盯死表格里这三行开关</strong>：</p>
+              <ul>
+                <li><strong>开关 1：块内线性层有无偏置（bias）？</strong>MicroGPT <strong>无偏置</strong>；GPT-2 Small <strong>有偏置</strong>（MHA 4 个 $d\to d$ 线性层多 $4d$ 个偏置，FFN $d\to 4d\to d$ 多 $4d + d = 5d$ 个偏置，每块共多 $9d$ 个偏置！）。</li>
+                <li><strong>开关 2：归一化层有没有可训练参数？</strong>MicroGPT 用极简 <strong>RMSNorm 无可训练参数（0 个）</strong>；GPT-2 Small 每块 2 次 LayerNorm + 末尾 1 次 LayerNorm，每次 LayerNorm 有 $d$ 维增益 $\gamma$ 和 $d$ 维平移 $\beta$（共 $2d$ 个参数），总计 $(2L+1)\cdot 2d$ 个！</li>
+                <li><strong>开关 3：词表输出矩阵（<code>lm_head</code>）是否与词嵌入（<code>wte</code>）共享权重？</strong>MicroGPT <strong>相互独立</strong>（额外加 $Vd$）；GPT-2 Small <strong>共享权重（Weight Tying）</strong>（额外加 $0$！）。</li>
+              </ul>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec18/p041.png" alt="MicroGPT 参数量手算板书上篇：Embedding、Positional Embedding 与 MHA 共 1024 参数" loading="lazy">
+              <figcaption><strong>图 15：Lec18 手写板书 3（MicroGPT 拆解上篇）——<code>wte</code> (432)、<code>wpe</code> (256) 与 MHA (768 + 256 = 1,024)</strong> <span class="src">Lec18 P41</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 15：逐个模块数清 MicroGPT 前半部分参数！）</div>
+              <p>先看左侧红笔抄下的配置：$V = 27$（26 个英文字母 + 1 个 BOS 起始符），$T = 16$，蓝框强调 <strong>$d = 16$</strong>，$L = 1$，$h = 4$，故每头 $d_k = 16/4 = 4$。对照右侧流程图从上往下数（注意图中三个 <code>RMSNorm</code> 都被蓝箭头标出无参数）：</p>
+              <ol>
+                <li><strong>① 词嵌入矩阵（Token Embedding, <code>wte</code>）</strong>：词表里每个字查一个 $d$ 维向量，参数量 $V \cdot d = 27 \times 16 = \mathbf{432}$（蓝圈）。</li>
+                <li><strong>② 位置嵌入矩阵（Position Embedding, <code>wpe</code>）</strong>：最多 $T=16$ 个位置各查一个 $d=16$ 维向量，参数量 $T \cdot d = 16 \times 16 = \mathbf{256}$（蓝圈）。</li>
+                <li><strong>③ 多头注意力的 $Q, K, V$ 投影矩阵</strong>：单个头有 $W_Q, W_K, W_V \in \R^{16\times 4}$，共 $16\times 4\times 3 = 192$ 个参数；一共有 $h=4$ 个头，故 $192 \times 4 = \mathbf{768}$（蓝圈；注意 $768$ 正好等于 $3d^2 = 3\times 16^2$！）。</li>
+                <li><strong>④ 多头注意力的输出融合矩阵 $W_O$（老师红笔简记为 <code>Y</code>）</strong>：形状 $16\times 16$，参数量 $16 \times 16 = \mathbf{256}$。把 ③ 和 ④ 合起来，整个 <strong>MHA 模块参数量 $= 768 + 256 = \mathbf{1,024}$</strong>（红圈 + 双蓝箭头，正好等于 $4d^2$！）。</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec18/p042.png" alt="MicroGPT 参数量手算板书下篇：FFN 2048、LM Head 432 与总计 4192" loading="lazy">
+              <figcaption><strong>图 16：Lec18 手写板书 4（MicroGPT 拆解下篇）——FFN ($2048$) + <code>lm_head</code> ($432$) → 总计精确等于 4,192！</strong> <span class="src">Lec18 P42</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 16：数完后半部分并汇总 4,192！）</div>
+              <ol start="5">
+                <li><strong>⑤ 前馈神经网络（FFN：$16 \to 64 \to 16$，无偏置！）</strong>：看右下角红笔划掉了 $+b$（<code>y = W·x</code> 没有 bias！）。第一层从 $d=16$ 升维到 $4d=64$（$16\times 64 = 1024$），第二层从 $64$ 降回 $16$（$64\times 16 = 1024$），因此：
+                  $$\#\text{FFN} = 16\times 64 + 64\times 16 = \mathbf{2,048}\; (\text{红圈，正好等于 } 8d^2!).$$</li>
+                <li><strong>⑥ 词表输出头（LM Head：$16 \to 27$，独立无偏置）</strong>：把 $16$ 维隐向量映射回 $27$ 个字符的打分，参数量 $16 \times 27 = \mathbf{432}$（红圈）。</li>
+                <li><strong>底部蓝笔总计（大蓝勾验收！）</strong>：
+                  $$432\;(\text{wte}) + 256\;(\text{wpe}) + 1024\;(\text{MHA}) + 2048\;(\text{FFN}) + 432\;(\text{lm\_head}) = \mathbf{4,192}!$$</li>
+              </ol>
+            </div>
+
+            <div class="box exam">
+              <div class="box-h"><span class="tag">期末必背参数模板</span><span>MicroGPT（4,192）与 GPT-2 Small（124.44M）通用符号公式</span><span class="src">Lec18 P40–42</span></div>
+              <ul>
+                <li><strong>极简无偏置 Transformer（如 MicroGPT）</strong>：每层 Block 参数 $= \underbrace{4d^2}_{\text{MHA}} + \underbrace{8d^2}_{\text{FFN}} = \mathbf{12d^2}$！全模型 $= 2Vd + Td + 12Ld^2$（若权重共享则 $2Vd \to Vd$）。</li>
+                <li><strong>完整带偏置与 LayerNorm（如 GPT-2 Small：$V=50257, T=1024, d=768, L=12$，权重共享）</strong>：
+                  <ul>
+                    <li>每块 Block 参数 $= \underbrace{4d^2 + 4d}_{\text{MHA}} + \underbrace{8d^2 + 5d}_{\text{FFN}} + \underbrace{4d}_{2\times\text{LN}} = \mathbf{12d^2 + 13d} = 7,087,872$；</li>
+                    <li>全模型参数 $= Vd + Td + L(12d^2 + 13d) + 2d = 38,597,376 + 786,432 + 85,054,464 + 1,536 = \mathbf{124,439,808 \approx 124.4\text{M}}$！</li>
+                  </ul>
+                </li>
+              </ul>
+            </div>
+
+            <!-- ==================== PART 4 ==================== -->
+            <div class="part-label">PART 4 · 大语言模型训练全流水线与 SCALING LAWS</div>
+            <h2>15.5 State of GPT、$C \approx 6ND$ 算力法则与 Kaplan vs Chinchilla <span class="src">Lec15 P70, Lec18 P43–55</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：把一个“只会瞎接龙的模型”培养成“懂礼貌会推理的 AI 专家”需要几步？</div>
+              <p>很多人以为 ChatGPT 就是一次性拿互联网文本训出来的。实际上现代大语言模型要经历一场像人类上学一样的四阶段升级（图 17）：① <strong>预训练（Pretraining）</strong>像小学到大学广泛博览群书（读万亿词，学会语言和世界知识，占 99% 算力）；② <strong>有监督微调（SFT）</strong>像岗前培训，看几万条高质量问答示范学会按指令对话；③ <strong>奖励建模与强化学习对齐（RLHF / DPO / RLVR）</strong>像实战考评，借助人类偏好打分或数学/代码自动对错验证（RLVR）激发深度思考与长思维链能力！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec15/p070.png" alt="Andrej Karpathy State of GPT 大语言模型四阶段训练流水线" loading="lazy">
+              <figcaption><strong>图 17：现代大语言模型训练完整四阶段（Pretraining → SFT → Reward Modeling → RLHF / RLVR）</strong> <span class="src">Lec15 P70</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 17）：</strong>注意图中每一阶段的数据规模与算力占比差异：Pretraining 吃掉海量的无标注互联网文本（万亿级 tokens）和数千张 GPU 数月的算力，产出一个只会续写文本的 <strong>Base Model</strong>；随后仅需极小算力做 SFT（行为克隆）与 RL（基于策略梯度 PPO/GRPO 的 RLHF 或可验证奖励 <strong>RLVR</strong>，如 DeepSeek-R1 那样在数学与编程题上用对错奖励做强化学习），即可脱胎换骨为强大的对话与推理助手！
+            </div>
+
+            <div class="box prin">
+              <div class="box-h"><span class="tag">考场黄金估算公式</span><span>大模型训练总算力 $C \approx 6ND$（FLOPs）推导与实例</span><span class="src">Lec18 P43–44</span></div>
+              <p>假设模型参数量为 $N$，总共训练 $D$ 个 token：</p>
+              <ul>
+                <li><strong>前向传播（Forward）</strong>：每个 token 经过每个参数做 $1$ 次乘法和 $1$ 次加法 $\approx \mathbf{2N}$ FLOPs；</li>
+                <li><strong>反向传播（Backward）</strong>：既要算对激活值的梯度（$2N$），又要算对权重的梯度（$2N$），合计 $\approx \mathbf{4N}$ FLOPs；</li>
+                <li><strong>单 token 合计 $6N$ FLOPs $\implies$ 训练 $D$ 个 token 总算力</strong>：
+                  $$C \approx \mathbf{6ND}\;\text{FLOPs}!$$</li>
+                <li><strong>Lec18 P44 课堂例题验算</strong>：训练一个 $N = 1\text{B} = 10^9$ 参数模型，喂 $D = 20\text{B} = 2\times 10^{10}$ tokens，总计算量 $C = 6 \times 10^9 \times 2\times 10^{10} = \mathbf{1.2\times 10^{20}\text{ FLOPs}}$。若有效硬件吞吐为 $100\text{ TFLOP/s} = 10^{14}\text{ FLOP/s}$，需耗时 $\frac{1.2\times 10^{20}}{10^{14}} = 1.2\times 10^6\text{ 秒} \approx \mathbf{13.9\text{ 天}}$！</li>
+              </ul>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec18/p051.png" alt="Kaplan 2020 Scaling Laws 幂律下降拟合原图" loading="lazy">
+              <figcaption><strong>图 18：Kaplan 等（OpenAI, 2020）Scaling Laws——测试损失随算力、数据量、参数量在双对数坐标下呈笔直幂律下降</strong> <span class="src">Lec18 P51</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 18）：</strong>2020 年 OpenAI 震撼全行业的发现：只要不遇到瓶颈，把大模型的算力 $C$、数据集 $D$、参数量 $N$ 持续放大好几个数量级，测试交叉熵损失就会像图中那样沿着一条极其平滑的直线（幂律法则）稳步下降，几乎看不到尽头！这直接催生了全球大模型军备竞赛。但 Kaplan 论文当年得出一个偏差结论：认为算力翻倍时应该优先把大部分预算拿去扩模型参数（$N \propto C^{0.73},\; D \propto C^{0.27}$），导致后来造出了许多“参数巨大但严重吃不饱数据”的虚胖模型（比如 280B 参数却只喂了 300B tokens 的 Gopher）。
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec18/p052.png" alt="Chinchilla 2022 修正 Kaplan 的计算最优配比 Scaling Law" loading="lazy">
+              <figcaption><strong>图 19：Chinchilla（DeepMind, 2022）重大修正——固定算力预算 $C$ 下，模型参数 $N$ 与训练数据 $D$ 必须近似等比例扩张！</strong> <span class="src">Lec18 P52</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 19）：</strong>2022 年 DeepMind 团队重新做了严谨的大规模实验，发现 Kaplan 当年学习率调度未充分调优，严重低估了训练数据量的重要性！Chinchilla 修正为<strong>计算最优（Compute-Optimal）配比</strong>：
+              $$N_{\text{opt}} \propto C^{0.50}, \qquad D_{\text{opt}} \propto C^{0.50}, \qquad \text{经验黄金比例：}\;\mathbf{D \approx 20N}\;\text{tokens}!$$
+              也就是说，算力预算每扩大 100 倍，模型参数 $N$ 和训练 token 数 $D$ 都应该各同步扩大 10 倍，绝不能只堆大参数而饿着数据！
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec18/p053.png" alt="Chinchilla 70B 在同等算力下全面击败 280B Gopher 的实验验证图与对照表" loading="lazy">
+              <figcaption><strong>图 20：Chinchilla 实战验证——同等训练算力（$5.76\times 10^{23}$ FLOPs）下，70B Chinchilla（1.4T tokens）以 MMLU 67.5% 完胜 280B Gopher（60.0%）！</strong> <span class="src">Lec18 P53</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 20）：</strong>看右侧对比表：用和 280B Gopher <strong>一模一样的总算力预算</strong>（约 $5.76\times 10^{23}$ FLOPs），DeepMind 把参数砍成 $1/4$（$70\text{B}$）、把训练数据喂足 $4$ 倍（$1.4\text{T}$ tokens，恰好满足 $D = 20N$！），训出来的 <strong>Chinchilla 70B</strong> 不仅在 MMLU 上以 <strong>67.5% 碾压 Gopher 的 60.0%</strong>，而且因为体型只有原来的 $1/4$，<strong>上线后的推理和微调成本也暴降 4 倍</strong>！今天的前沿开源模型（如 LLaMA-3、Qwen、DeepSeek）为了追求极低推理成本，甚至会“过度训练”（喂远超 $20N$ 的数据），并结合 <strong>KV Cache、量化、RAG、Tool Calling 与 MCP</strong> 实现强大的 Agent 系统。
+            </div>
+
+            <div class="widget" data-widget="llm-lab">
+              <div class="widget-h"><span class="badge">交互演示</span><span>Scaled Dot-Product 注意力计算器 &amp; GPT 参数量 / 6ND 算力估算台</span></div>
+              <div class="widget-b">
+                <p class="widget-note">① <strong>参数量与 6ND 估算器</strong>：一键验算图 14–16 的 MicroGPT（4,192）、GPT-2 Small（124M）与 Lec18 P44（1B 模型、20B tokens、13.9 天）；② <strong>Attention 权重实验</strong>：直接复现图 13 手算结果 $(0.5, 0.25, 0.25) \to (2.0, 1.5)$，取消勾选 $\sqrt{d_k}$ 亲眼见证大维度 Softmax 饱和灾难！</p>
+                <div class="ctrl">
+                  <div class="seg" id="llmModeSeg">
+                    <button type="button" class="active" data-mode="params">GPT 参数量 &amp; 6ND 算力估算</button>
+                    <button type="button" data-mode="attn">Scaled Dot-Product 注意力实验</button>
+                  </div>
+                </div>
+                <div id="llmParamsPane">
+                  <div class="ctrl">
+                    <button class="btn primary" id="llmPreMicro" type="button">MicroGPT (4,192)</button>
+                    <button class="btn" id="llmPreGpt2" type="button">GPT-2 Small (124M)</button>
+                    <button class="btn" id="llmPreChinchilla" type="button">Lec18 P44 (1B, 20B tok)</button>
+                  </div>
+                  <div class="ctrl">
+                    <label>$V$ <input id="llmV" type="number" value="27" style="width:74px;"></label>
+                    <label>$T$ <input id="llmT" type="number" value="16" style="width:66px;"></label>
+                    <label>$d$ <input id="llmD" type="number" value="16" style="width:66px;"></label>
+                    <label>$L$ <input id="llmL" type="number" value="1" style="width:54px;"></label>
+                    <label>绑定词表? <input id="llmTie" type="checkbox"></label>
+                  </div>
+                </div>
+                <div id="llmAttnPane" style="display:none;">
+                  <div class="ctrl">
+                    <label>单头维度 $d_k$: <strong id="attnDkVal">2</strong> <input id="attnDk" type="range" min="1" max="64" step="1" value="2"></label>
+                    <label>是否除以 $\sqrt{d_k}$? <input id="attnScale" type="checkbox" checked></label>
+                    <label>打分放大倍数: <strong id="attnMultVal">1.0</strong> <input id="attnMult" type="range" min="0.5" max="8" step="0.5" value="1"></label>
+                  </div>
+                </div>
+                <div class="stats" id="llmStats"></div>
+                <div class="out" id="llmOut"></div>
+              </div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">Lec15 课堂 Quiz：在 MicroGPT 中保持 <code>n_embd = 16</code> 不变，将 <code>n_head</code> 从 4 增加到 8，每个 Head 的维度和 Attention 模块的总参数量分别如何变化？<span class="src">Lec15 P47–48</span></div>
+              <div class="a"><div class="a-body">
+                <p><strong>选 B：每个 Head 的维度减半（$16/4=4 \to 16/8=2$），而 Attention 模块的总参数量严格保持不变（仍为 $4d^2 = 4\times 16^2 = 1024$）！</strong>因为每个头的 $W_Q^{(i)}, W_K^{(i)}, W_V^{(i)}$ 宽度减半，但头数翻倍，总积 $h \cdot 3d(d/h) = 3d^2$ 抵消不变，加上 $W_O \in \R^{d\times d}$ 恒为 $4d^2$。</p>
+              </div></div>
+            </div>
+
+            <div class="supp-block" data-title="Lec18 前沿拓展三章：RSI（拓展）、ML 中的优化问题拓展（Minimax / Bilevel / GDA Quiz）与分布式/联邦学习" data-src="原课件 Lec18 P55, P60–84 (Supplement)">
+              <p>原课件 <code>Lec18-FA26-LLM-Final</code> 后半段包含三块明确标为<strong>拓展 / <code>(Supplement)</code></strong>的前沿专题，依据 Lec18 P106 考试范围说明（<code>“(Supplement)”的 slides 和章节、Guest Lecture 不在范围</code>），<strong>以下三部分期末均不考察，仅作了解与视野拓展</strong>：</p>
+              <ol>
+                <li><strong>RSI 自我迭代改进（<span class="src">Lec18 P55 拓展</span>）</strong>：Recursive Self-Improvement 概念与大语言模型训练后期的 GPU 算力基准概览；</li>
+                <li><strong>ML 中的优化问题拓展（<span class="src">Lec18 P60–76 Supplement</span>）</strong>：
+                  <ul>
+                    <li><strong>极小极大优化（Minimax Optimization）</strong>：从单层最小化 $\min_x f(x)$ 走向双人博弈 $\min_x \max_y f(x, y)$，应用于 <strong>GAN（生成对抗网络）</strong>、对抗训练（Adversarial ML）与多域鲁棒优化；</li>
+                    <li><strong>双层优化（Bilevel Optimization）</strong>：上下层嵌套优化（如 <strong>Meta-Learning 元学习</strong>、超参数优化与上下文随机双层优化 CSBO）；</li>
+                  </ul>
+                </li>
+                <li><strong>分布式学习与联邦学习（<span class="src">Lec18 P77–84 Supplement</span>）</strong>：
+                  <ul>
+                    <li><strong>联邦学习（Federated Learning, FL）</strong>：在各客户端数据不离开本地的前提下协作训练模型，核心瓶颈是<strong>通信开销</strong>与<strong>数据异质性（Non-i.i.d.）</strong>；</li>
+                    <li><strong>多 GPU 分布式训练</strong>：数据并行（Data Parallelism）、流水线并行（Pipeline Parallelism）与利用多微批次（Microbatches）消除流水线气泡（Bubble）。</li>
+                  </ul>
+                </li>
+              </ol>
+
+              <div class="qa hidden">
+                <div class="q">Lec18 课堂 Quiz（位于 P60–76 Supplement 章节内，仅作拓展了解）：对双人零和博弈目标 $f(x,y)=xy$ 使用同步梯度下降-上升（GDA：$x_{k+1}=x_k-\alpha y_k,\; y_{k+1}=y_k+\alpha x_k$），记半径平方 $r_k^2 = x_k^2 + y_k^2$，则 $r_{k+1}^2$ 满足什么关系？<span class="src">Lec18 P76 (Supplement)</span></div>
+                <div class="a"><div class="a-body">
+                  <p><strong>选 C：$r_{k+1}^2 = (1 + \alpha^2)r_k^2$！</strong>直接把两式平方相加：</p>
+                  $$r_{k+1}^2 = (x_k - \alpha y_k)^2 + (y_k + \alpha x_k)^2 = (x_k^2 - 2\alpha x_k y_k + \alpha^2 y_k^2) + (y_k^2 + 2\alpha x_k y_k + \alpha^2 x_k^2) = (1+\alpha^2)(x_k^2+y_k^2) = (1+\alpha^2)r_k^2.$$
+                  <p>交叉项 $-2\alpha x_k y_k$ 和 $+2\alpha x_k y_k$ 完美抵消！因为只要步长 $\alpha &gt; 0$ 就有 $1+\alpha^2 &gt; 1$，所以同步 GDA 永远不会收敛到鞍点 $(0,0)$，而是会沿螺旋线越转越远、指数发散！</p>
+                </div></div>
+              </div>
+            </div>
+
+            <h2>★ 本讲速记</h2>
+            <div class="recap">
+              <div class="card">
+                <h4>Attention &amp; Transformer 核心</h4>
+                <p>$\softmax(QK^\top/\sqrt{d_k})V$ 防大维度点积饱和梯度消失；因果掩码须在 Softmax <strong>之前</strong>置 $-\infty$；MHA 增头数不增总参数（恒为 $4d^2$）；Decoder Block = Masked MHA + FFN + 残差 + LayerNorm/RMSNorm。</p>
+              </div>
+              <div class="card">
+                <h4>参数量与 Scaling Laws</h4>
+                <p>每层无偏置 Transformer $= 12d^2$（MHA $4d^2$ + FFN $8d^2$）；MicroGPT $= 432+256+1024+2048+432 = 4,192$；训练算力 $C \approx 6ND$；Chinchilla 计算最优法则：$N$ 与 $D$ 等比例扩张（$D \approx 20N$）。</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>06 分类问题、Softmax 与 ROC/AUC · 人工智能讲义</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/mathjax-config.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <script src="../assets/nav-data.js"></script>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/app.js"></script>
+  <script defer src="../assets/widgets.js"></script>
+</head>
+<body>
+  <div class="VPDocLayout">
+    <main class="VPDocMain">
+      <div class="VPDocContainer">
+        <div class="content-container">
+          <article class="vp-doc">
+            <div class="lec-kicker">ARTIFICIAL INTELLIGENCE · LECTURE 06</div>
+            <h1>分类问题、Softmax 与模型性能评估（零基础详讲版）</h1>
+            <p class="lead">
+              前面几讲我们一直在预测连续数值（房价、股票收益率），叫“回归”；从这一讲开始，我们转向人工智能中最常见的任务——<strong>分类（Classification）</strong>：判断一封邮件是不是垃圾邮件、一张 X 光片有没有肿瘤、一个手写数字是 0 到 9 中的哪一个。本讲专为零基础同学编写，收录<strong>14 张满宽高清原课件与课堂手写板书</strong>，把张老师在 PPT 上写下的每一行公式全部逐字翻译：从为什么不能用线性回归做分类、Sigmoid 概率建模、伯努利极大似然推导出交叉熵、梯度与 Hessian 全局凸性手写全证，到多分类 Softmax 与防溢出 Log-Sum-Exp，再到混淆矩阵口诀、1–10000 质数不平衡陷阱、逐阈值手算 ROC 曲线与 $k$-折交叉验证！
+            </p>
+            <div class="chips">
+              <span class="chip">来源：Lec06-FA26-Classification Annotated.pdf（65 页）</span>
+              <span class="chip">收录 14 张满宽高清原图与板书逐行翻译</span>
+              <span class="chip">1 个交互演示</span>
+              <span class="chip">零基础精读约 60 分钟</span>
+            </div>
+            <div class="ctrl">
+              <button class="btn" id="toggleAllQA" type="button">展开全部答案</button>
+              <span class="ctrl-legend">关联 <strong>HW1 P7 · HW2 P1–2 &amp; Bonus 1 · 期末大题 #1</strong> · 点击任意大图可进一步全屏放大</span>
+            </div>
+
+            <p><strong>本讲结构</strong> <span class="src">P2–65</span>：① 二分类线性可分与 Logistic 回归（Sigmoid、MLE 推交叉熵、梯度与 Hessian 凸性三页板书全证、$\{0,1\}$ 与 $\{-1,+1\}$ 两套标签体系）→ ② 多分类（OvR/OvO 模糊区、Softmax 回归向量化板书、梯度推导与 Log-Sum-Exp 防溢出）→ ③ 分类性能评估体系（混淆矩阵口诀、质数不平衡数据板书、ROC 空间与手算坐标板书、Precision–Recall 权衡陷阱与 $k$-折交叉验证）。</p>
+
+            <div class="box def">
+              <div class="box-h"><span class="tag">零基础符号速查卡</span><span>读本讲前先认清 5 个核心数学记号</span><span class="src">课前热身</span></div>
+              <ul>
+                <li><strong>Sigmoid 函数 $\sigma(t)$</strong>：定义为 $\sigma(t) = \frac{1}{1 + e^{-t}}$，把任意实数 $t \in (-\infty, +\infty)$ 温柔地压扁到 $(0, 1)$ 区间，专门用来表示“属于正类的概率”。必背两条神性质：① 对称性 $1 - \sigma(t) = \sigma(-t)$；② 导数 $\sigma'(t) = \sigma(t)\bigl(1 - \sigma(t)\bigr)$。</li>
+                <li><strong>连乘号 $\prod_{i=1}^n$ 与连加号 $\sum_{i=1}^n$</strong>：$\prod$ 是把 $n$ 个数连乘起来，$\sum$ 是加起来。取对数 $\log$ 的最大魔法就是<strong>把连乘变成连加</strong>：$\log\bigl(\prod_{i=1}^n a_i\bigr) = \sum_{i=1}^n \log a_i$！</li>
+                <li><strong>克罗内克记号 $\delta_{cj}$</strong>：超级简单的开关符号——当下标相等（$c = j$）时等于 $1$，不等（$c \ne j$）时等于 $0$。</li>
+                <li><strong>One-Hot 独热向量</strong>：多分类中用来表示真实标签的向量——一共 $C$ 类，只把真实类别那一格填 $1$，其余全填 $0$，比如 3 分类里的第 1 类就是 $(1, 0, 0)^\top$。</li>
+                <li><strong>$x_i x_i^\top \succeq 0$</strong>：列向量 $x_i$ 乘它的转置 $x_i^\top$ 是一个 $d\times d$ 方阵（秩 1 矩阵），它永远是<strong>半正定</strong>的！因为对任意向量 $v$，都有 $v^\top(x_i x_i^\top)v = (x_i^\top v)^2 \ge 0$！</li>
+              </ul>
+            </div>
+
+            <!-- ==================== PART 1 ==================== -->
+            <div class="part-label">PART 1 · 二分类与 LOGISTIC 回归全推导</div>
+            <h2>6.1 线性可分、为什么选 Sigmoid、以及交叉熵 MLE 板书全证 <span class="src">P9–23</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：做二分类就像“在纸上画一条分界线”，但该怎么给分界线打分？</div>
+              <p>假设平面上有一堆红点（正类 $y=1$）和一堆黄点（负类 $y=0$）。最朴素的想法是画一条直线 $w^\top x + b = 0$（高维空间里叫<strong>超平面</strong>）：落在直线正侧（$w^\top x + b &gt; 0$）的猜 $1$，落在负侧（$w^\top x + b &lt; 0$）的猜 $0$。如果存在这样一条直尺能把红点和黄点一刀切得干干净净，就叫<strong>线性可分（Linearly Separable）</strong>。</p>
+              <p>但问题来了：怎么用梯度下降自动把这条线的参数 $w, b$ 学出来呢？直接拿线性回归硬套 $0/1$ 行不行？拿 0-1 阶跃函数行不行？看下面两张原课件图，一眼看穿全部破绽！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec06/p011.png" alt="线性可分数据集超平面与非线性可分反例原图" loading="lazy">
+              <figcaption><strong>图 1：课堂批注——线性可分的几何含义（上排直线/超平面一刀切开）vs 线性不可分反例（下排同心圆与重叠区）</strong> <span class="src">P11</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 1）：</strong>看右上角红框的严格定义（老师用红波浪线划出了 $yf(x; w^*) &gt; 0$——注意当标签取 $y \in \{-1, +1\}$ 时，“正类打正分、负类打负分”正好合并为乘积恒正 $y(w^\top x + b) &gt; 0$！）。
+              <ul>
+                <li><strong>上排左/右（线性可分）</strong>：二维是一条紫线、三维是一块紫色平面，老师红笔写明了 $\{0,1\}$ 体系的判别规则：$w^\top x + b &gt; 0 \Rightarrow y = 1$，$w^\top x + b &lt; 0 \Rightarrow y = 0$；</li>
+                <li><strong>下排左/右（线性不可分）</strong>：左边红点被蓝点像甜甜圈一样包在圆心，右边两类区域干脆重影（<code>Overlap</code>），此时不管怎么转动一条直尺都切不开（后续核方法 SVM 与神经网络 MLP 正是为解决这类问题而生！）。</li>
+              </ul>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec06/p013.png" alt="线性函数、示性函数与 Logistic Sigmoid 曲线对比图" loading="lazy">
+              <figcaption><strong>图 2：课堂批注——为什么淘汰线性函数（左）和 0-1 示性函数（中），高举大拇指选择 Logistic / Sigmoid（右）？</strong> <span class="src">P13</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 2）：</strong>对比底部三幅图和老师的红圈批注，彻底记住 Logistic 回归的来历：
+              <ul>
+                <li><strong>左图（线性函数 $w^\top x + b$，打叉 ×）</strong>：红圈圈出的上下两头冲出了 $[0, 1]$ 范围，算出个“患病概率 $1.8$ 或 $-0.4$”荒唐透顶，而且一个极远的正常样本就会把整条直线剧烈拽偏！</li>
+                <li><strong>中图（0-1 阶跃示性函数 Indicator，红圈标出 <code>计算困难</code>）</strong>：虽然输出严格只有 $0$ 和 $1$，但在跳变点（两个红圈）直接断崖不连续、根本不可微，其余平直地方导数又全等于 $0$，梯度下降寸步难行！</li>
+                <li><strong>右图（Logistic / Sigmoid 函数，大拇指 👍！）</strong>：右上角公式 $\sigma(x) = \frac{1}{1+e^{-x}} = \frac{e^x}{1+e^x}$（分子分母同乘 $e^x$ 立得）。它完美兼具三大优点：① 输出严格落在 $(0, 1)$，天然可以解释为<strong>概率</strong>；② 形状极其逼近中图的 0-1 阶跃；③ <strong>处处无限光滑可微</strong>，梯度下降轻松起飞！</li>
+              </ul>
+            </div>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：有了概率预测 $p_i = \sigma(w^\top x_i)$，怎么写损失函数？——“让已经发生的事情概率越大越好！”</div>
+              <p>这就是统计学鼎鼎大名的<strong>极大似然估计（Maximum Likelihood Estimation, MLE）</strong>：如果样本 $i$ 的真实标签是 $y_i = 1$，我们就希望模型给它的正类概率 $p_i$ 越大越好；如果真实标签是 $y_i = 0$，我们就希望模型给它的负类概率 $(1 - p_i)$ 越大越好！怎么把这两种情况用一个公式优雅地合二为一？用指数开关：$p_i^{y_i}(1 - p_i)^{1 - y_i}$！（代入 $y_i = 1$ 得 $p_i^1 \cdot 1 = p_i$；代入 $y_i = 0$ 得 $1 \cdot (1-p_i)^1 = 1-p_i$！）来看张老师的<strong>三页连续手写板书（图 3–5）</strong>，一气呵成推出交叉熵、梯度和全局凸性！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec06/p017.png" alt="伯努利极大似然推导二元交叉熵损失课堂板书" loading="lazy">
+              <figcaption><strong>图 3：课堂板书（推导 1/3）——从伯努利分布极大似然一步步推出二元交叉熵（Cross-Entropy）</strong> <span class="src">P17</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 3：为什么交叉熵长这样？）</div>
+              <ol>
+                <li><strong>右上角红笔（单样本伯努利概率）</strong>：$P(Y = y \mid x) = \sigma^y \cdot (1 - \sigma)^{1 - y}$，其中 $\sigma$ 简写表示 $\sigma(w^\top x)$。</li>
+                <li><strong>第一行红笔 + 蓝圈（$n$ 个独立样本的联合似然函数 $L(w)$）</strong>：假设 $n$ 个训练样本独立同分布，总概率等于各自概率相乘（蓝圈 $\prod_{i=1}^n$），我们要调 $w$ 让总概率最大：
+                  $$\max_w \; L(w) = \prod_{i=1}^n \sigma(w^\top x_i)^{y_i} \cdot \bigl(1 - \sigma(w^\top x_i)\bigr)^{1 - y_i}.$$</li>
+                <li><strong>右侧蓝框 <code>max L ⇔ max log L</code>（对数单调递增的魔法！）</strong>：一长串小数连乘既容易下溢成 0 又难求导；因为 $\log(\cdot)$ 是严格单调递增函数，最大化 $L(w)$ 与最大化 $\log L(w)$ 的最优解 $w^*$ 完全一样！于是连乘变连加、指数掉下来变系数（红框内蓝笔）：
+                  $$\max_w \; \log L(w) = \sum_{i=1}^n \Bigl[ y_i \log\sigma(w^\top x_i) + (1 - y_i)\log\bigl(1 - \sigma(w^\top x_i)\bigr) \Bigr].$$</li>
+                <li><strong>底部蓝框 <code>Cross entropy</code></strong>：前面添一个负号把“最大化”变成“最小化损失”（$\max f \iff \min (-f)$），就得到了整个深度学习界最著名的损失函数——<strong>二元交叉熵损失（Binary Cross-Entropy Loss）</strong>！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec06/p023.png" alt="Logistic 回归交叉熵损失梯度逐行求导课堂板书" loading="lazy">
+              <figcaption><strong>图 4：课堂板书（推导 2/3）——交叉熵梯度逐项求导，复杂对数指数化简后竟然只剩 $(y_i - \sigma(w^\top x_i))$！</strong> <span class="src">P23 上</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 4：把底部的草稿区和上面的主推导连起来读！）</div>
+              <ol>
+                <li><strong>顶部红框（目标函数 $R(w)$）</strong>：加负号转为最小化问题 $\min_w R(w) = -\sum_{i=1}^n \bigl[y_i\log\sigma(w^\top x_i) + (1-y_i)\log(1-\sigma(w^\top x_i))\bigr]$（右方红笔写了 $\max_x f(x) \iff \min_x -f(x)$）。</li>
+                <li><strong>先看黑横线下方的蓝笔草稿区（最核心的单个对数求导！）</strong>：怎么求 $\nabla_w \log\sigma(w^\top x_i)$？先把 $\log(\frac{1}{A}) = -\log A$ 拆开：
+                  $$\nabla_w \log\!\left(\frac{1}{1 + \exp(-w^\top x_i)}\right) = -\nabla_w \log\bigl(1 + \exp(-w^\top x_i)\bigr).$$
+                  套复合函数链式法则（$(\log u)' = \frac{u'}{u}$，且 $\nabla_w \exp(-w^\top x_i) = -x_i \exp(-w^\top x_i)$，两个负号抵消变正！）：
+                  $$= \frac{x_i \exp(-w^\top x_i)}{1 + \exp(-w^\top x_i)} = x_i \cdot \underbrace{\frac{1 + \exp(-w^\top x_i) - 1}{1 + \exp(-w^\top x_i)}}_{1 - \sigma(w^\top x_i)} = \mathbf{x_i \bigl[1 - \sigma(w^\top x_i)\bigr]}!$$
+                  同理（老师用一根长红箭头指向红框里的第二项），因为 $1 - \sigma(w^\top x_i) = \frac{\exp(-w^\top x_i)}{1 + \exp(-w^\top x_i)} = \frac{1}{1 + \exp(+w^\top x_i)}$，求导仅仅多出一个负号：
+                  $$\nabla_w \log\bigl(1 - \sigma(w^\top x_i)\bigr) = \mathbf{-x_i \cdot \sigma(w^\top x_i)}!$$</li>
+                <li><strong>回到黑横线上方第 2 行（代入两项求导结果，注意黄底的负号！）</strong>：
+                  $$\nabla R(w) = -\sum_{i=1}^n \Bigl[ y_i \cdot x_i\bigl(1 - \sigma(w^\top x_i)\bigr) - (1 - y_i)\cdot x_i \sigma(w^\top x_i) \Bigr].$$</li>
+                <li><strong>看右下角黑笔草稿的爽快消项！</strong>：记 $\hat{y} = \sigma(w^\top x_i)$，把括号展开：$xy - \cancel{xy\hat{y}} - x\hat{y} + \cancel{xy\hat{y}} = x(y - \hat{y})$！于是第 3 行得到极其简洁的最终梯度：
+                  $$\nabla R(w) = -\sum_{i=1}^n x_i \bigl(y_i - \sigma(w^\top x_i)\bigr) = \sum_{i=1}^n \bigl(\sigma(w^\top x_i) - y_i\bigr) x_i!$$
+                  <strong>惊人巧合</strong>：它长得竟然和线性回归的梯度 $\sum (\hat{y}_i - y_i)x_i$ 一模一样！虽然因为非线性 $\sigma$ 没法解出闭式解，但正如灰框所写：直接 <code>Run GD / SGD / MB-SGD</code> 就行！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec06/p024.png" alt="Logistic 回归 Hessian 矩阵半正定与全局凸性证明课堂板书" loading="lazy">
+              <figcaption><strong>图 5：课堂板书（推导 3/3）——再求一次导算出 Hessian $\nabla^2 R(w) \succeq 0$，一锤定音证明全局凸性！</strong> <span class="src">P23 下</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 5：为什么 GD 跑 Logistic 回归一定能找到全局最优？）</div>
+              <ol>
+                <li><strong>第一行红笔（接上图梯度，展开负号）</strong>：$\nabla R(w) = -\sum_{i=1}^n x_i\bigl(y_i - \sigma(w^\top x_i)\bigr)$。注意常数项 $-x_i y_i$ 对 $w$ 求导直接归零，负负得正只剩下 $+\sum_{i=1}^n x_i \cdot \sigma(w^\top x_i)$！</li>
+                <li><strong>第二、三行蓝笔（对 $\sigma(w^\top x_i) = \bigl(1 + \exp(-w^\top x_i)\bigr)^{-1}$ 再求一次导！）</strong>：
+                  $$\nabla_w \!\left(\frac{1}{1 + \exp(-w^\top x_i)}\right) = -\frac{-x_i^\top \exp(-w^\top x_i)}{\bigl(1 + \exp(-w^\top x_i)\bigr)^2} = \frac{x_i^\top \exp(-w^\top x_i)}{\bigl(1 + \exp(-w^\top x_i)\bigr)^2}.$$
+                  （老师先画了列向量 $x_i$ 与行向量 $x_i^\top$，合起来正好凑成 $d\times d$ 矩阵 $x_i x_i^\top$！）</li>
+                <li><strong>第四行蓝笔 + 两个红圈（核心判据 $\nabla^2 R(w) \succeq 0$！）</strong>：
+                  $$\nabla^2 R(w) = \sum_{i=1}^n \underbrace{\bigl(x_i x_i^\top\bigr)}_{\text{左红圈：半正定矩阵 }\succeq 0} \cdot \underbrace{\frac{\exp(-w^\top x_i)}{\bigl(1 + \exp(-w^\top x_i)\bigr)^2}}_{\text{右红圈：恒为正数 } p_i(1-p_i) &gt; 0} \succeq 0!$$
+                  对任意非零向量 $v \in \R^d$，有 $v^\top \nabla^2 R(w) v = \sum_{i=1}^n p_i(1-p_i)(x_i^\top v)^2 \ge 0$！</li>
+                <li><strong>底部蓝框结论 <code>⇒ Convex</code></strong>：交叉熵损失函数是<strong>全局凸函数</strong>！这颗定心丸意味着：Logistic 回归的损失地形就是一口光滑大碗，不存在糟糕的局部坑，只要用 GD/SGD 往下滑就必能滑到全局碗底！</li>
+              </ol>
+            </div>
+
+            <div class="box prin">
+              <div class="box-h"><span class="tag">期末大题 #1 必考</span><span>两套标签体系的等价变换：$\{0, 1\}$ vs $\{-1, +1\}$</span><span class="src">P14–23, HW1 P7, 期末大题 #1</span></div>
+              <p>很多同学在考场上看到标签写成 $y_i \in \{-1, +1\}$ 就懵了，其实它比 $\{0, 1\}$ 还要简洁！利用 Sigmoid 对称性 $1 - \sigma(t) = \sigma(-t)$：</p>
+              <ul>
+                <li>当 $y_i = +1$ 时，$P(y_i = +1 \mid x_i) = \sigma(+w^\top x_i) = \sigma(y_i w^\top x_i)$；</li>
+                <li>当 $y_i = -1$ 时，$P(y_i = -1 \mid x_i) = 1 - \sigma(w^\top x_i) = \sigma(-w^\top x_i) = \sigma(y_i w^\top x_i)$！</li>
+              </ul>
+              <p>两类概率神奇地合为同一个式子 $P(y_i \mid x_i; w) = \frac{1}{1 + \exp(-y_i w^\top x_i)}$！取平均负对数似然立得<strong>期末大题 #1 标准形式</strong>：</p>
+              $$\mathcal{L}(w) = \frac{1}{n}\sum_{i=1}^n \log\!\bigl(1 + \exp(-y_i w^\top x_i)\bigr).$$
+              <p><em>记下口诀：$y_i w^\top x_i$ 叫<strong>间隔（Margin）</strong>——分类越对、置信度越高，间隔越正，$-y_i w^\top x_i$ 越负，$\exp$ 越趋近 0，损失 $\log(1+0) \to 0$；反之分错了间隔为负，损失就会急剧惩罚！</em></p>
+            </div>
+
+            <div class="box def">
+              <div class="box-h"><span class="tag">信息论视角</span><span>熵、交叉熵与 KL 散度的三句话关系</span><span class="src">P20</span></div>
+              <p>设真实概率分布为 $p$、模型猜出的分布为 $q$：<strong>熵</strong> $H(p) = -\sum_k p_k\log p_k$ 衡量真实世界本身的不确定性；<strong>交叉熵</strong> $H(p, q) = -\sum_k p_k\log q_k$ 是错把预测分布 $q$ 当真去编码信息时的平均长度；两者之差就是衡量两个分布距离的 <strong>KL 散度</strong> $D_{\text{KL}}(p\|q) = H(p, q) - H(p) \ge 0$。因为真实数据的熵 $H(p)$ 与模型参数 $w$ 无关（是常数），所以<strong>最小化交叉熵完全等价于最小化预测分布 $q$ 到真实分布 $p$ 的 KL 散度！</strong></p>
+            </div>
+
+            <!-- ==================== PART 2 ==================== -->
+            <div class="part-label">PART 2 · 多分类、SOFTMAX 回归与 LOG-SUM-EXP 防溢出</div>
+            <h2>6.2 为什么硬凑二分类器不行？Softmax 架构与数值稳定性 <span class="src">P24–38</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：从“是猫/不是猫”升级到“猫、狗、鸟、鱼四选一”</div>
+              <p>既然我们学会了二分类，遇到 $C$ 分类问题，最偷懒的想法是用一堆二分类器硬凑：① <strong>一对多（OvR）</strong>：训练 $C$ 个分类器（“是猫 vs 非猫”、“是狗 vs 非狗”……）；② <strong>一对一（OvO）</strong>：每两类单挑一场，共训练 $\binom{C}{2} = \frac{C(C-1)}{2}$ 个分类器再投票。但看图 6，这两种硬凑法都会留下尴尬的“三不管地带”！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec06/p029.png" alt="OvR 与 OvO 多分类特征空间模糊区域对比图" loading="lazy">
+              <figcaption><strong>图 6：课堂批注——OvR（左）与 OvO（中）都会出现无解的问号模糊区 <code>?</code>，只有 <code>argmax</code>（右）无缝切割平面！</strong> <span class="src">P28</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 6）：</strong>
+              <ul>
+                <li><strong>左图 (a) 一对其余（OvR，$C$ 个分类器）</strong>：看老师红箭头指着的中央粉色三角形 <code>?</code>，红字写着 <code>∉1, ∉2, ∉3</code>——落在这里的点被三个分类器一致判定为“既不是类 1，也不是类 2，还不是类 3”！而旁边三个角上的 <code>?</code> 又同时被两个分类器认领，彻底撞车；</li>
+                <li><strong>中图 (b) 一对一（OvO，$\binom{C}{2}$ 个分类器）</strong>：不仅类数多时分类器数量平方爆炸（1000 类要训近 50 万个！），中央依然存在三方各得 1 票平局的 <code>?</code> 区域；</li>
+                <li><strong>右图 (c) <code>argmax</code> 方式</strong>：同时给每个类别算一个线性打分 $z_c = w_c^\top x$，谁分最高归谁——三条分界线完美交汇于一点，彻底消灭问号区！如果再想把这些任意实数打分转成合法的<strong>总和为 1 的概率分布</strong>，就诞生了 <strong>Softmax 回归</strong>！</li>
+              </ul>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec06/p033.png" alt="Softmax 回归向量化矩阵表达课堂板书" loading="lazy">
+              <figcaption><strong>图 7：课堂板书——Softmax 回归的向量化写法：所有类别一起算指数，再统一除以总和 $E$ 归一化！</strong> <span class="src">P32</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 7：读懂矩阵 $W$、分母 $E$ 与 One-Hot 目标）</div>
+              <ol>
+                <li><strong>顶部红框与红圈</strong>：每个类别 $c \in \{1,\dots,C\}$ 都有自己专属的权重列向量 $w_c \in \R^d$，把这 $C$ 列并排拼成一个 $d \times C$ 的大矩阵 $W = [w_1, w_2, \dots, w_C]$。这样一次矩阵乘向量 $W^\top x$，就一口气算出了全部 $C$ 个类别的原始打分（称为 <strong>Logits</strong>）：$z = W^\top x = (w_1^\top x, \dots, w_C^\top x)^\top$。</li>
+                <li><strong>看中间的归一化分母红框 <code>= E</code></strong>：因为打分 $w_c^\top x$ 可能是负数，先统一套上指数函数 $\exp(\cdot)$ 让所有值严格变正，再除以它们的总和 $E := \sum_{c'=1}^C \exp(w_{c'}^\top x)$，这样所有类别的概率严格在 $(0,1)$ 之间且加起来恰好等于 $1$：
+                  $$p(y = c \mid x) = \frac{\exp(w_c^\top x)}{\sum_{c'=1}^C \exp(w_{c'}^\top x)} = \frac{\exp(w_c^\top x)}{E}.$$</li>
+                <li><strong>看底部左红框与手写 <code>(1, 0, 0)^T</code></strong>：把 $C$ 个概率竖着排成一个向量，写成极简向量形式 $\exp(W^\top x) / E$（等价于最右侧印刷体 $\frac{\exp(W^\top x)}{\mathbf{1}_C^\top \exp(W^\top x)}$）。下方红箭头指着的 $(1, 0, 0)^\top$ 就是<strong>One-Hot 独热编码标签</strong>——比如样本真实属于第 1 类，训练目标就是让预测概率向量尽量逼近 $(1, 0, 0)^\top$！</li>
+              </ol>
+            </div>
+
+            <div class="box warn">
+              <div class="box-h"><span class="tag">必考推导与防溢出（HW2 P1 &amp; Bonus 1）</span><span>Softmax 交叉熵梯度完整推演 + Log-Sum-Exp 救命技巧</span><span class="src">P34–37, HW2 P1 &amp; B1</span></div>
+              <p><strong>① 优雅到极致的梯度推导（一步不跳！）</strong>：记 logits 为 $z_c = w_c^\top x$，概率 $p_c = \frac{e^{z_c}}{\sum_k e^{z_k}}$，真实 One-Hot 标签 $y$（仅真实类别 $r$ 为 $1$，其余为 $0$）。单样本交叉熵损失为：</p>
+              $$\ell(z) = -\sum_{c=1}^C y_c \log p_c = -\log p_r = -z_r + \log\!\left(\sum_{k=1}^C e^{z_k}\right).$$
+              <p>现在直接对第 $j$ 个 logit $z_j$ 求偏导！第一项 $-z_r$ 对 $z_j$ 求导就是 $-y_j$（仅 $j=r$ 时为 $-1$）；第二项 $\log(\sum_k e^{z_k})$ 对 $z_j$ 求导，由链式法则立得 $\frac{e^{z_j}}{\sum_k e^{z_k}} = p_j$！两项一加：</p>
+              $$\frac{\partial \ell}{\partial z_j} = p_j - y_j \quad \Longleftrightarrow \quad \nabla_z \ell = p - y, \qquad \nabla_{w_j}\ell = (p_j - y_j)x!$$
+              <p><em>（注：用一般形式 $\frac{\partial p_c}{\partial z_j} = p_c(\delta_{cj} - p_j)$ 展开同样秒出 $p_j - y_j$！）</em></p>
+              <p><strong>② 计算机防溢出救命技巧——Log-Sum-Exp（HW2 P1b 必考！）</strong>：假设 logits 很大，比如 $z = (1000,\, 1000+\ln 2,\, 1000+\ln 3)$。IEEE-754 双精度浮点数最大只能表示约 $1.8\times 10^{308}$（大约 $e^{709}$），直接算 $e^{1000}$ 会瞬间上溢变成 <code>inf</code>，于是 <code>inf / inf = NaN</code>，整个神经网络训练当场崩溃！</p>
+              <p><strong>破解方法（平移不变性）</strong>：给分子分母同乘 $e^{-m}$（其中 $m = \max_c z_c$），概率完全不变：</p>
+              $$p_c = \frac{e^{z_c - m}}{\sum_{j=1}^C e^{z_j - m}}, \qquad -\log p_r = -(z_r - m) + \log\!\left(\sum_{j=1}^C e^{z_j - m}\right).$$
+              <p><strong>代回上例验算</strong>：取 $m = 1000 + \ln 3$，平移后 $z - m = (-\ln 3,\, \ln\frac{2}{3},\, 0)$，指数变成 $(\frac{1}{3},\, \frac{2}{3},\, 1)$，归一化瞬间精确算出 $p = (\frac{1}{6},\, \frac{1}{3},\, \frac{1}{2})$！因为每项 $z_j - m \le 0 \implies e^{z_j - m} \in (0, 1]$ 且最大那项恒等于 $1$，<strong>永远不会上溢、也永远不会分母下溢归零！</strong></p>
+            </div>
+
+            <div class="supp-block" data-title="Softmax 损失凸性与梯度详细证明（及教材 Sec 3.3.1 推导）" data-src="原课件 P35 (Practice, Supplementary)">
+              <p>原课件 P35 明确将 <strong>Softmax Regression 的 Convexity 证明与 Gradient 严格推导</strong>标注为 <code>(Practice, Supplementary)</code>：期末<strong>不会要求完整手证 Softmax 凸性或梯度解析推导</strong>（只做理解了解；但上面的最终结论 $\nabla_z \ell = p - y$ 与 Log-Sum-Exp 数值防溢出技巧属于作业与工程高频重点，建议熟练掌握）。</p>
+            </div>
+
+            <!-- ==================== PART 3 ==================== -->
+            <div class="part-label">PART 3 · 分类评估体系：混淆矩阵、ROC-AUC 与交叉验证</div>
+            <h2>6.3 混淆矩阵、不平衡数据陷阱、ROC 手算与 $k$-折交叉验证 <span class="src">P39–65</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：光看“答对率（Accuracy）”为什么会害死人？</div>
+              <p>假设你在医院写了一个癌症筛查 AI。现实中 1000 个体检的人里只有 10 个人真正患癌（极度<strong>类别不平衡</strong>）。如果一个无良程序员根本不训练模型，直接写一行代码 <code>return "健康"</code>（把所有人全猜成阴性），它在 1000 人里竟然猜对了 990 人——<strong>准确率高达 99%</strong>！可 10 个真正需要救命的癌症病人一个都没查出来！所以，我们必须把“猜对/猜错”拆得更细——拆成一张 2×2 的体检表：<strong>混淆矩阵（Confusion Matrix）</strong>！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec06/p043.png" alt="混淆矩阵 TP FP TN FN 结构与 X+Y 速记法课堂批注" loading="lazy">
+              <figcaption><strong>图 8：课堂批注——混淆矩阵与老师独创的 <code>X + Y</code> 两字母速记法，永远不再搞混 FP 和 FN！</strong> <span class="src">P42</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂批注逐项精讲（图 8：三秒记牢 TP、FP、TN、FN！）</div>
+              <ol>
+                <li><strong>紧盯中间红字 <code>X + Y</code>（<code>right</code> + <code>pred.</code>）</strong>：这四个英文缩写全部由两个字母拼成，按<strong>从右往左</strong>读瞬间不会错：
+                  <ul>
+                    <li><strong>第二个字母 <code>Y</code>（P 或 N）</strong>：表示模型<strong>预测（Predicted）</strong>它是阳性（Positive）还是阴性（Negative）；</li>
+                    <li><strong>第一个字母 <code>X</code>（T 或 F）</strong>：表示模型这次预测<strong>对不对（True / False）</strong>！</li>
+                  </ul>
+                  现场套用：<strong>TP</strong> = 预测阳性且对了（真阳性）；<strong>FP</strong> = 预测阳性但错了（假阳性 / 误报）；<strong>TN</strong> = 预测阴性且对了（真阴性）；<strong>FN</strong> = 预测阴性但错了（假阴性 / 漏报，最危险！）</li>
+                <li><strong>看右侧三分类鸢尾花矩阵（红圈 <code>13</code> 和红圈 <code>6</code>）</strong>：多分类同样适用混淆矩阵，行是真实类别（<code>True label</code>），列是预测类别（<code>Predicted label</code>）。主对角线（13、10、9）全是猜对的；红圈标出的 <code>6</code> 位于 <code>versicolor</code> 行、<code>virginica</code> 列，表示有 6 朵真实是 <code>versicolor</code> 的花被错猜成了 <code>virginica</code>！</li>
+              </ol>
+            </div>
+
+            <div class="box def">
+              <div class="box-h"><span class="tag">五大核心评估公式</span><span>从混淆矩阵一眼算出 Accuracy、Precision、Recall、$F_1$ 与 FPR</span><span class="src">P43–51</span></div>
+              <ul>
+                <li><strong>准确率（Accuracy）</strong>：$\dfrac{\text{TP}+\text{TN}}{\text{TP}+\text{TN}+\text{FP}+\text{FN}}$（全体里猜对的比例；不平衡数据易欺骗）。</li>
+                <li><strong>精确率 / 查准率（Precision）</strong>：$\dfrac{\text{TP}}{\text{TP}+\text{FP}}$（“我报出来的阳性里，有多少是真的？”——怕误杀时盯紧它，如垃圾邮件过滤）。</li>
+                <li><strong>召回率 / 查全率 / 真阳率（Recall = TPR）</strong>：$\dfrac{\text{TP}}{\text{TP}+\text{FN}} = \dfrac{\text{TP}}{P}$（“所有真正阳性里，我抓住了多少？”——怕漏网时盯紧它，如癌症筛查、地震预警）。</li>
+                <li><strong>$F_1$ 分数</strong>：Precision 与 Recall 的调和平均 $F_1 = \dfrac{2\cdot\text{Pre}\cdot\text{Rec}}{\text{Pre}+\text{Rec}}$（两项都高它才高，任意一项拉胯它立刻暴跌）。</li>
+                <li><strong>假阳率（FPR，误报率）</strong>：$\dfrac{\text{FP}}{\text{FP}+\text{TN}} = \dfrac{\text{FP}}{N}$（“所有无辜的真阴性里，我错冤枉了多少？”）。</li>
+              </ul>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec06/p052.png" alt="1到10000质数判别不平衡数据Accuracy虚高陷阱课堂板书" loading="lazy">
+              <figcaption><strong>图 9：课堂板书——“判断 1–10000 是否为质数”生动演示：偷懒全猜负类，Accuracy 高达 87.7%，但 Recall 与 Precision 全是 0！</strong> <span class="src">P47</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 9：不平衡数据惨案现场！）</div>
+              <ol>
+                <li><strong>看右侧数据设定（红笔）</strong>：在整数 $1$ 到 $10000$（总数 $10000$）中，真正的质数（正类 <code>#P</code>）只有 <strong>1229</strong> 个，剩下的 <strong>8771</strong> 个全是非质数（负类）。</li>
+                <li><strong>看偷懒分类器（蓝笔 <code>⇒ f(x) ≡ Neg.</code>）</strong>：不管输入什么数字，它一律偷懒输出“不是质数（负类）”！填进左侧十字混淆矩阵（行 <code>Truth</code>，列 <code>Predict</code>）：
+                  <ul>
+                    <li>正类全被预测为负：$\text{TP} = 0,\; \text{FN} = 1229$；</li>
+                    <li>负类全被预测为负：$\text{FP} = 0,\; \text{TN} = 8771$。</li>
+                  </ul>
+                </li>
+                <li><strong>看下方三个黄色高亮体检分</strong>：
+                  <ul>
+                    <li><code>Accuracy = 8771 / 10000 = 87.7%</code> —— 表面看快 90 分了，差点骗过外行！</li>
+                    <li><code>Recall = 0 / 1229 = 0</code> —— 1229 个质数一个都没找出来！</li>
+                    <li><code>Precision = 0</code>（分子分母均为 0，工程惯例记为 0）—— 彻底暴露这个模型毫无价值！</li>
+                  </ul>
+                </li>
+              </ol>
+            </div>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：分类器吐出的是概率，卡在 0.5 还是 0.8？——用 ROC 曲线一次测遍所有阈值！</div>
+              <p>Logistic 回归给每个样本打出一个概率分 $p \in [0, 1]$。如果我们把“判定为阳性的门槛（<strong>阈值 $\tau$</strong>）”调得很低（比如 $\tau=0.1$），几乎人人判阳性，<strong>真阳率 TPR</strong> 会飙高（宁可错杀绝不放过），但<strong>误报率 FPR</strong> 也会跟着飙高；反之调高门槛，误报少了但漏报多了。与其纠结某一个孤立的阈值，不如把阈值 $\tau$ 从最高 $1$ 一路缓缓滑降到最低 $0$，把每一个阈值算出的点 $(\text{FPR}, \text{TPR})$ 连成一条曲线——这就是著名的 <strong>ROC 曲线（Receiver Operating Characteristic Curve）</strong>，而曲线下方的面积叫 <strong>AUC（Area Under Curve）</strong>！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec06/p054.png" alt="ROC 空间中四个分类器 A B C C' 性能位置对比图" loading="lazy">
+              <figcaption><strong>图 10：ROC 空间坐标系——左上角 $(0,1)$ 是完美神仙，红虚对角线是瞎猜硬币，右下角翻过来竟变超级高手！</strong> <span class="src">P50</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 10）：</strong>横轴是误报率 $\text{FPR}$，纵轴是真阳率 $\text{TPR}$。结合右上角 4 张混淆矩阵（各含 100 正 100 负），逐一点评图中 4 个蓝点：
+              <ul>
+                <li><strong>左上角 $(0, 1)$（<code>Perfect Classification</code>）</strong>：误报率 0%、真阳率 100%，完美无瑕！越往左上角靠就越 <code>Better</code>；</li>
+                <li><strong>红虚对角线（<code>Random guess</code>）</strong>：点 <code>B</code>（$\text{TPR}=0.77,\; \text{FPR}=0.77$）恰好压在红线上——说明它对正负样本一视同仁，跟抛硬币随机瞎猜没区别（$\text{AUC}=0.5$）；</li>
+                <li><strong>点 <code>A</code>（$0.28, 0.63$）</strong>：落在红线上方，有实打实的区分能力；</li>
+                <li><strong>最反直觉的亮点——点 <code>C</code> 与 <code>C'</code>！</strong>点 <code>C</code>（$0.88, 0.24$）惨烈地落在红线右下方，看起来比瞎猜还烂！但仔细一想：一个<strong>每次都精准猜反</strong>的“乌鸦嘴”，只需要把它的预测结论<strong>全部取反（正变负、负变正）</strong>，它就瞬间对称翻转到左上角的 <strong><code>C'</code>（$0.12, 0.76$）</strong>——竟然比原本最好的 <code>A</code> 还要强出一大截！</li>
+              </ul>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec06/p056.png" alt="手把手滑动阈值计算 ROC 曲线坐标点课堂板书" loading="lazy">
+              <figcaption><strong>图 11：课堂板书——考场必会技能：给定 10 正 10 负样本，手把手滑动阈值算出 ROC 坐标轨迹！</strong> <span class="src">P51</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 11：跟着老师 4 步手算 ROC 坐标点！）</div>
+              <p>假设测试集有 $P = 10$ 个真阳性、$N = 10$ 个真阴性，按模型预测概率从高到低排好队（排在最前面的是两个高分正样本，紧接着是一个负样本）。现在把阈值从 $1$ 往下滑：</p>
+              <ol>
+                <li><strong>① 红笔 <code>threshold = 1</code>（门槛高到没人过线）</strong>：所有样本都被判为阴性，$\text{TP}=0,\; \text{FP}=0 \implies \text{TPR} = \text{FPR} = 0$，ROC 起点必为 <strong>$(0, 0)$</strong>。</li>
+                <li><strong>② 红蓝笔 <code>threshold = 0.9</code>（跨过第 1 个样本，它是正样本！）</strong>：看左下蓝十字矩阵：右上角的 <code>FN</code> 有 1 个挪到了左上角 <code>TP</code>，变成 <code>TP=1, FN=9, FP=0, TN=10</code>！于是 $\text{TPR} = \frac{1}{10} = 0.1,\; \text{FPR} = 0$，坐标点向上蹦一步到 <strong>$(0, 0.1)$</strong>！</li>
+                <li><strong>③ 右上蓝笔（继续降阈值，跨过第 2 个正样本！）</strong>：矩阵变成 <code>TP=2, FN=8, FP=0, TN=10</code>，$\text{TPR} = \frac{2}{10} = 0.2,\; \text{FPR} = 0$，坐标继续向上跳到 <strong>$(0, 0.2)$</strong>！</li>
+                <li><strong>④ 右下红笔 <code>t = 0.7</code>（跨过第 3 个样本，它是负样本！）</strong>：看底部红十字矩阵与红箭头：这次是右下角 <code>TN</code> 挪了 1 个到左下角 <code>FP</code>，变成 <code>TP=2, FN=8, FP=1, TN=9</code>！于是 $\text{FPR} = \frac{1}{10} = 0.1$，$\text{TPR}$ 保持 $0.2$ 不变，坐标向右拐一步到达 <strong>$(0.1, 0.2)$</strong>！</li>
+              </ol>
+              <p><strong>考场秒杀规律</strong>：排好序后，<strong>每跨过 1 个正样本就向上走 $\frac{1}{P}$，每跨过 1 个负样本就向右走 $\frac{1}{N}$</strong>！如果遇到同分样本（tie），就一起跨过去走一条斜线！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec06/p057.png" alt="理解 ROC 曲线随阈值降低单调向右上移动性质图" loading="lazy">
+              <figcaption><strong>图 12：课堂批注——为什么任何合法的 ROC 曲线都绝不可能向左走或向下走？</strong> <span class="src">P52</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 12）：</strong>盯紧右下角混淆矩阵里老师画的那<strong>两道向左拐的红弧箭头</strong>，一秒彻底悟透！
+              <ul>
+                <li>随着阈值不断调低，越来越多原本被判为阴性（右列 <code>N</code>）的样本跨过门槛，变成了阳性（左列 <code>P</code>）；</li>
+                <li>因此上排的 <code>FN → TP</code>（TP 只增不减），下排的 <code>TN → FP</code>（FP 只增不减），而分母总正数 $P = \text{TP}+\text{FN}$ 与总负数 $N = \text{FP}+\text{TN}$ <strong>永恒不变</strong>！</li>
+                <li>所以黄色高亮的结论铁板钉钉：<strong>随着阈值调低，FPR 和 TPR 必定双双单调不减</strong>，ROC 曲线只能从 $(0, 0)$ 一路向右、向上或向右上爬到 $(1, 1)$，<strong>绝对不会往左或往下掉头</strong>！</li>
+              </ul>
+              <p><strong>AUC 的物理意义与速算神技</strong>：AUC 精确等于“随机抽一个正样本和一个负样本，模型给正样本打分高于负样本的概率”！无并列分数时，只需数清<strong>每个正样本排在多少个负样本前面</strong>，加起来除以 $P \times N$，三秒出 AUC 满分答案！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec06/p065.png" alt="Precision-Recall Tradeoff 不同阈值下混淆矩阵与指标变化图" loading="lazy">
+              <figcaption><strong>图 13：Precision–Recall Tradeoff——调节阈值（0.25 → 0.50 → 0.72）观察查准与查全的跷跷板效应</strong> <span class="src">P60</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 13）：</strong>看老师用蓝圈标出的三个阈值与蓝色双箭头指着的 Precision / Recall 数值（紫色背景是模型判为阳性的区域，方框是真阳性，圆点是真阴性）：
+              <ul>
+                <li><strong>左图（低阈值 <code>0.25</code>）</strong>：门槛极宽，48 个真阳性全部抓住（<code>Recall = 1.00</code>），但也错抓了 26 个无辜圆点（<code>Precision = 0.65</code>）；</li>
+                <li><strong>中图（中阈值 <code>0.50</code>）</strong>：折中平衡，<code>Accuracy = 0.85, Precision = 0.85, Recall = 0.83</code>；</li>
+                <li><strong>右图（高阈值 <code>0.72</code>）</strong>：门槛极严，凡是判阳性的 22 个全是真的无一冤枉（<code>Precision = 1.00</code>），但放跑了 26 个真阳性（<code>Recall = 0.46</code>）。</li>
+              </ul>
+              <p><strong>⚠️ 超级考场陷阱提醒</strong>：虽然大趋势上“提高阈值通常让 Precision 升高、Recall 降低”，但严格数学上只有 <strong>Recall 保证单调不增</strong>，而 <strong>Precision 并不保证单调递增</strong>（见下方交互实验台与第一道自测题的反例）！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec06/p060.png" alt="k 折交叉验证数据划分与误差平均示意图" loading="lazy">
+              <figcaption><strong>图 14：课堂批注——$k$-折交叉验证（$k$-Fold Cross-Validation）：轮流坐庄当验证集，告别“手气划分”偏差！</strong> <span class="src">P55</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 14）：</strong>如果你只把数据集随机切一次（比如 80% 训练、20% 验证），万一凑巧那 20% 全是超级简单的送分题，模型得分虚高怎么办？
+              <ul>
+                <li><strong>$k$-折交叉验证的标准做法</strong>（看黄色高亮）：把原始训练集均匀切成 $k$ 份互不重叠的子集（经验上常取 <strong>$k = 10$</strong> 或 $5$）；</li>
+                <li><strong>轮流验证 $k$ 次</strong>（看红波浪线）：第 1 轮拿第 10 份当验证集（黑格）、前 9 份当训练集，算出误差 $E_1$；第 2 轮换第 9 份当验证集算出 $E_2$……一共独立训练 $k$ 个模型，最后把 $k$ 次误差取平均 $E = \frac{1}{k}\sum_{i=1}^k E_i$ 作为该组超参数的真实体检分！</li>
+                <li><strong>计算量提醒</strong>：如果用 $k$-折交叉验证去挑选 $M$ 组候选超参数（比如 5 个不同的正则系数 $\lambda$），总共需要训练 $M \times k$ 次模型；选出最优超参后，最后在<strong>完整训练集</strong>上重新训练一次最终模型，再去独立的测试集做最终考核！</li>
+              </ul>
+            </div>
+
+            <div class="supp-block" data-title="多类别问题的评价指标：宏平均（Macro）与微平均（Micro）" data-src="原课件 P62 (Supplementary)">
+              <p>将二分类的 Precision / Recall / $F_1$ 推广到 $C$ 分类问题时，有两种汇总方式（原课件 P62 标为 <code>Supplementary</code>，期末不考，仅作了解）：</p>
+              <ul>
+                <li><strong>宏平均（Macro Average）</strong>：把每一个类别分别当成一个独立的二分类问题算出各自指标，再对 $C$ 个类别直接取算术平均（每个类别权重平等，因此在<strong>类别样本数量极不均衡</strong>时，宏平均能暴露小类的惨状，比微平均更合理）；</li>
+                <li><strong>微平均（Micro Average）</strong>：先把所有类别的 $\text{TP}, \text{FP}, \text{FN}$ 全部加总，再统一算一次总指标（等价于按每个样本平等求平均，大类主导结果）。</li>
+              </ul>
+            </div>
+
+            <div class="widget" data-widget="roc-lab">
+              <div class="widget-h"><span class="badge">交互演示</span><span>分类阈值、混淆矩阵与 ROC-AUC 动态实验台（内置 HW2 P2 数据）</span></div>
+              <div class="widget-b">
+                <p class="widget-note">左右拖动阈值 $\tau$，同步观察 HW2 Problem 2（8 个样本）的混淆矩阵、四大指标与 ROC 曲线上的当前工作点；先点 $\tau=0.50$ 再点 $\tau=0.85$，亲眼见证“阈值提高了，Precision 反而从 0.60 掉到 0.50”的课堂经典反例！</p>
+                <div class="ctrl">
+                  <label>阈值 $\tau$: <strong id="rocTauVal">0.50</strong> <input id="rocTau" type="range" min="0.00" max="1.00" step="0.05" value="0.50"></label>
+                  <button class="btn" id="rocBtn50" type="button">HW2(a) $\tau=0.50$</button>
+                  <button class="btn" id="rocBtn85" type="button">HW2(c) $\tau=0.85$</button>
+                </div>
+                <canvas id="rocCanvas" width="660" height="270"></canvas>
+                <div class="stats" id="rocStats"></div>
+                <div class="out" id="rocOut"></div>
+              </div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">课堂高频陷阱 Quiz：提高正类判定阈值（如从 $&gt;0.5$ 提到 $&gt;0.8$），Precision、Recall 与 FPR 分别如何变化？<span class="src">P58–59, HW2 P2c</span></div>
+              <div class="a"><div class="a-body">
+                <p><strong>Recall（TPR）与 FPR 必然单调不增</strong>（因为分母 $P, N$ 固定不变，分子 TP、FP 随阈值升高只会减少或不变）。但 <strong>Precision 的变化趋势不确定（无法保证单调升高！）</strong>因为 $\text{Precision} = \frac{\text{TP}}{\text{TP}+\text{FP}}$ 分子和分母在同时变小——如果恰好把原本猜对的真阳性卡掉了、而最高分的那个反而是个假阳性，Precision 就会反降！亲手点击上方实验台的 HW2 P2 按钮就能验证：$\tau=0.50$ 时 $\text{Pre}=3/5=0.60$，提到 $\tau=0.85$ 后竟然降为 $\text{Pre}=1/2=0.50$！</p>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">HW2 Problem 2d：测试集含 1000 个样本，其中正类仅 10 个。若分类器偷懒全部预测为负类，Accuracy 和 Recall 各是多少？说明什么问题？<span class="src">P47–48, HW2 P2d</span></div>
+              <div class="a"><div class="a-body">
+                <p>参照图 9 质数板书的同款算式：$\text{TP}=0,\; \text{FP}=0,\; \text{FN}=10,\; \text{TN}=990$。此时 $\text{Accuracy} = \frac{990}{1000} = \mathbf{99\%}$，看起来近乎完美，但 $\text{Recall} = \frac{0}{10} = \mathbf{0}$！这说明在<strong>类别高度不平衡</strong>任务（如罕见病筛查、信用卡欺诈检测）中，单独汇报 Accuracy 具有极大欺骗性，必须联合考察 Precision、Recall、$F_1$ 与 ROC-AUC。</p>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">期末大题 #1 热身：已知标签 $y_i \in \{-1, +1\}$ 的 Logistic 损失 $\mathcal{L}(w) = \frac{1}{n}\sum_{i=1}^n \log(1 + e^{-y_i w^\top x_i})$，请一步步求出梯度 $\nabla \mathcal{L}(w)$。<span class="src">期末样卷大题 #1</span></div>
+              <div class="a"><div class="a-body">
+                <p>对单个样本项 $g_i(w) = \log\bigl(1 + \exp(-y_i w^\top x_i)\bigr)$ 套用复合求导：外层 $(\log u)' = \frac{1}{u}$，中层 $(e^v)' = e^v$，内层 $\nabla_w(-y_i w^\top x_i) = -y_i x_i$。三段连乘立得：</p>
+                $$\nabla g_i(w) = \frac{-y_i x_i \exp(-y_i w^\top x_i)}{1 + \exp(-y_i w^\top x_i)} = -y_i x_i \cdot \sigma(-y_i w^\top x_i).$$
+                <p>再对 $n$ 个样本取平均即得满分梯度：$\nabla \mathcal{L}(w) = -\dfrac{1}{n}\sum_{i=1}^n \dfrac{y_i x_i}{1 + \exp(y_i w^\top x_i)}$（分子分母同乘 $e^{y_i w^\top x_i}$ 即可互相改写，两种写法都满分！）。</p>
+              </div></div>
+            </div>
+
+            <h2>★ 本讲速记</h2>
+            <div class="recap">
+              <div class="card">
+                <h4>二分类与多分类核心公式</h4>
+                <p>Logistic($\{0,1\}$) 梯度：$\sum(\sigma(w^\top x_i)-y_i)x_i$，Hessian $\sum p_i(1-p_i)x_i x_i^\top \succeq 0$ 全局凸；<br>Logistic($\pm 1$)：$\frac{1}{n}\sum \log(1+e^{-y_i w^\top x_i})$；<br>Softmax 梯度：$\nabla_z \ell = p - y$，计算前必先减 $m=\max_c z_c$（Log-Sum-Exp）防上溢。</p>
+              </div>
+              <div class="card">
+                <h4>分类评估避坑铁律</h4>
+                <p>混淆矩阵按 <code>X+Y</code>（对错+预测）速记；不平衡数据绝不单看 Accuracy；<br>阈值升高 $\Rightarrow$ Recall↓、FPR↓，但 <strong>Precision 未必↑</strong>；ROC 绝不向左下方走，AUC = 随机正样本得分高于负样本的概率；调参用 $k$-折交叉验证消去划分随机性。</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

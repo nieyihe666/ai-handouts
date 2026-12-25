@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>10–11 深度学习、MLP 与反向传播 · 人工智能讲义</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/mathjax-config.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <script src="../assets/nav-data.js"></script>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/app.js"></script>
+  <script defer src="../assets/widgets.js"></script>
+</head>
+<body>
+  <div class="VPDocLayout">
+    <main class="VPDocMain">
+      <div class="VPDocContainer">
+        <div class="content-container">
+          <article class="vp-doc">
+            <div class="lec-kicker">ARTIFICIAL INTELLIGENCE · LECTURES 10–11</div>
+            <h1>深度学习、多层感知机与反向传播（零基础详讲版）</h1>
+            <p class="lead">
+              从本讲开始，我们正式跨入占期末考试 <strong>60%</strong> 权重的后半学期内容。如果你此前完全没有接触过神经网络，不用担心——本讲从最朴素的“为什么直线分不开复杂数据”讲起，用生活化直觉配合<strong>20 张满宽高清原课件与课堂手写板书</strong>，把老师在 PPT 上写下的每一行红蓝笔推导逐行翻译讲解：从单个神经元、激活函数、手算 XOR 矩阵前向传播、万能逼近定理，到反向传播（Backpropagation）如何复用前向信息、计算图自动微分，再到高维非凸优化与鞍点理论。
+            </p>
+            <div class="chips">
+              <span class="chip">来源：Lec10-11-FA26-IntroDL-PyTorch Annotated.pdf（106 页）</span>
+              <span class="chip">收录 20 张满宽高清原图与板书逐行翻译</span>
+              <span class="chip">1 个交互演示</span>
+              <span class="chip">零基础精读约 65 分钟</span>
+            </div>
+            <div class="ctrl">
+              <button class="btn" id="toggleAllQA" type="button">展开全部答案</button>
+              <span class="ctrl-legend">关联 <strong>期末判断题 #4, #6, #8 · 期末大题 #5</strong> · 点击任意大图可进一步全屏放大</span>
+            </div>
+
+            <p><strong>本讲结构</strong> <span class="src">P14–106</span>：① 为什么要搞深度学习？（从人工特征/核方法 → 自动特征学习）→ ② 人工神经元与“为什么必须有非线性激活函数”（板书逐行精讲）→ ③ 多层感知机（MLP/FNN）与 XOR 完整手算矩阵板书 → ④ 万能逼近定理与深度的指数级优势 → ⑤ 误差反向传播（从 1-1-1 彩色板书到一般矩阵公式与计算图）→ ⑥ 深度学习非凸优化（高维鞍点、GD $O(1/\epsilon^2)$ 板书全证与现代优化器）。</p>
+
+            <!-- ==================== PART 1 ==================== -->
+            <div class="part-label">PART 1 · 深度学习的动机：从人工特征到自动特征学习</div>
+            <h2>10.1 为什么线性模型和传统核方法不够用？ <span class="src">P14–22</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：把“做题”拆成两步——“提炼线索”和“做判断”</div>
+              <p>假设你要教电脑分辨一张照片里是“猫”还是“狗”。如果直接拿像素值做加权求和（线性模型），只要猫稍微往左挪了几个像素、或者换了个光线，线性模型就彻底懵了。以前科学家有两种办法：① <strong>手工设计特征</strong>（比如人写代码提取“胡须长度、耳朵尖不尖”），既费劲又依赖专家经验；② <strong>核方法（Kernel SVM）</strong>（比如选一个固定的高斯核把数据映射到高维），但核函数一旦选定就是死的，没法根据不同任务自动调整。</p>
+              <p><strong>深度学习的核心脑洞</strong>：既然“怎么提炼特征”这么难让人手工写死，那我们干脆把特征提取器本身也写成带可调旋钮（参数 $\theta$）的数学函数，让计算机<strong>一边看数据、一边自己拧旋钮，把特征提取器和分类器一起训练出来</strong>！这就叫<strong>特征学习（Feature Learning）</strong>，也叫<strong>端到端学习（End-to-End Learning）</strong>。</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec10/p016.png" alt="线性模型的局限性原课件图" loading="lazy">
+              <figcaption><strong>图 1：线性函数的局限——面对弯曲或交叉分布的数据，无论怎么转动一条直线都无法分开</strong> <span class="src">P16</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 1）：</strong>这张图展示了前半学期线性分类器（Logistic 回归、线性 SVM）的根本天花板——它们只能在特征空间里画出一刀平直的“直尺”（直线或超平面）。当现实世界的正负样本像图中那样呈复杂交错分布时，单靠线性函数无论怎么优化参数都必然欠拟合。
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec10/p020.png" alt="深度学习的端到端特征学习动机图" loading="lazy">
+              <figcaption><strong>图 2：深度学习的破局思路——先学一个非线性特征映射 $x \to \phi(x;\theta)$，把扭曲的数据“掰直”再线性分类！</strong> <span class="src">P20</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 2）：</strong>注意看图中老师手写的红色箭头 $x \to \phi(x) \to w^\top \phi(x)$：左侧是原始输入空间（很难分），中间通过参数化的多层神经网络 $\phi(x;\theta)$ 对空间进行拉伸、折叠和重排，把同类样本揉到一起、异类样本推向两侧；于是到达最右侧的最后一层时，原本乱成一团的数据变得<strong>线性可分</strong>，只需要一个最普通的 Logistic / Softmax 线性层一刀切开即可！
+              <p>这直接命中了<strong>期末判断题 #4</strong>：“经典核方法（Kernel SVM）的特征映射通常是<strong>预先固定</strong>的；而深度神经网络的特征提取过程是<strong>随训练一起调整</strong>的” → <strong>完全正确 ✓</strong>。</p>
+            </div>
+
+            <!-- ==================== PART 2 ==================== -->
+            <div class="part-label">PART 2 · 人工神经元、激活函数与 MLP 架构</div>
+            <h2>10.2 人工神经元内部构造：为什么激活函数必须是非线性的？ <span class="src">P22–38</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：一个神经元 = “打分裁判 + 门槛开关”</div>
+              <p>你可以把一个<strong>人工神经元（Artificial Neuron）</strong>想象成一个做决定的小裁判：它收到 $d$ 条线索 $x_1, x_2, \dots, x_d$，每条线索有各自的重要程度（<strong>权重</strong> $w_1, \dots, w_d$），再加上裁判自己的基础偏好（<strong>偏置</strong> $b$），先算出一个综合总分（称为<strong>净输入</strong> $z = \sum_{i=1}^d w_i x_i + b = w^\top x + b$）；接着把总分送进一个非线性的“门槛开关”——<strong>激活函数 $f(\cdot)$</strong>，输出最终激活信号 $a = f(z)$。</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec10/p035.png" alt="人工神经元结构与老师红笔证明激活函数不能是线性的板书" loading="lazy">
+              <figcaption><strong>图 3：人工神经元数学定义与课堂板书——为什么激活函数 $f(z)$ 绝对不能取线性函数？</strong> <span class="src">P35</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 3）</div>
+              <ol>
+                <li><strong>看左侧红框里的 <code>1</code> 与连线 <code>b</code></strong>：为了统一画图，把常数 $1$ 也画成一个输入节点、连接权重标为 $b$，这样 $1\times b + w_1 x_1 + \dots + w_d x_d$ 就正好等于净输入 $z = w^\top x + b$，送进圆圈 $\Sigma$ 求和，再经过圆圈 $f$（激活函数）吐出黄色高亮的输出 $a = f(z)$。</li>
+                <li><strong>看右侧老师用大红叉划掉的方框 <code>f(z) = pz + q</code></strong>：零基础同学最常问：“激活函数 $f$ 为什么一定要非线性？直接取一次函数 $f(z) = pz + q$ 行不行？” 老师现场在板书上代了进去：
+                  $$a = f(w^\top x + b) = p\cdot(w^\top x + b) + q = \underbrace{(p w^\top)}_{\text{新权重 } \tilde{w}^\top} x + \underbrace{(pb + q)}_{\text{新偏置 } \tilde{b}}.$$</li>
+                <li><strong>结论</strong>：如果激活函数是线性的，那么不管你把神经元叠 10 层还是 1000 层，线性函数的复合依然只是一个普通的单层线性函数 $\tilde{w}^\top x + \tilde{b}$！整个深层网络瞬间退化成一个普通线性回归，彻底丧失拟合弯曲边界的能力。<strong>正因如此，激活函数必须是非线性的</strong>，才能给网络注入“弯曲空间”的表达力（Expressivity）。</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec10/p024.png" alt="四大常见激活函数曲线原图" loading="lazy">
+              <figcaption><strong>图 4：常见非线性激活函数家族（Sigmoid、Tanh、ReLU、Leaky ReLU）曲线形态对比</strong> <span class="src">P23</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 4）：</strong>观察图中四条曲线的形状，记住它们在考试和工程中最关键的区别：
+              <ul>
+                <li><strong>Sigmoid（S 型函数）</strong>：$\phi(z) = \frac{1}{1+e^{-z}}$，把任意实数压缩到 $(0,1)$ 之间，非常适合放在二分类最后一层输出概率。但请看曲线左右两端：一旦 $|z|$ 超过 4，曲线几乎变成水平直线（<strong>斜率/导数趋近于 0</strong>）！在深层网络反向传播时，一连串极小的导数连乘起来会让底层梯度几乎彻底消失（<strong>梯度消失问题</strong>），而且输出恒正不关于 0 对称。</li>
+                <li><strong>Tanh（双曲正切）</strong>：$\tanh(z) = \frac{e^z - e^{-z}}{e^z + e^{-z}}$，把输出平移拉宽到了 $(-1, 1)$，解决了“非零中心”问题，但左右两端同样平坦饱和，依然存在梯度消失。</li>
+                <li><strong>ReLU（修正线性单元，现代默认首选！）</strong>：$\operatorname{ReLU}(z) = \max(0, z)$。看它的图像：左边 $z \le 0$ 全部压扁成 $0$，右边 $z &gt; 0$ 是一条斜率恒等于 $1$ 的 $45^\circ$ 直线！好处巨大：① 只需要做一次比较大小，<strong>计算快到飞起</strong>；② 正半区导数恒为 $1$，连乘多少层都不会衰减，<strong>极大缓解梯度消失</strong>。唯一缺点是某些神经元若长期落在负半区，梯度恒为 0 不再更新（称为 Dead ReLU），此时可改用左半区留有一小点斜率的 <strong>Leaky ReLU</strong> $\max(\alpha z, z)$。</li>
+              </ul>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec10/p038.png" alt="前馈神经网络 FNN 完整层级结构图" loading="lazy">
+              <figcaption><strong>图 5：前馈神经网络（FNN / MLP）拓扑结构——输入层 → 多个隐藏层 → 输出层，信息严格单向流动无环路</strong> <span class="src">P37</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 5）：</strong>把许多个图 3 的神经元排成一列，就构成一个<strong>层（Layer）</strong>；把多层首尾相连，相邻两层之间每个神经元都两两相连（全连接），同一层内部互不连接，也没有往回指的环路，就是<strong>前馈神经网络（Feedforward Neural Network, FNN）</strong>，也叫<strong>多层感知机（Multi-Layer Perceptron, MLP）</strong>。
+              <p><strong>零基础必懂的逐层矩阵符号约定</strong>：记输入向量为第 0 层 $a^{(0)} = x$，对于第 $l$ 层（$l=1,2,\dots,L$），一次性算完该层所有神经元的公式简洁到只有两行：</p>
+              $$z^{(l)} = W^{(l)} a^{(l-1)} + b^{(l)}, \qquad a^{(l)} = f_l\bigl(z^{(l)}\bigr).$$
+              <p>其中 $W^{(l)}$ 的<strong>第 $i$ 行</strong>存放着第 $l$ 层第 $i$ 个神经元接收上一层输入的全部权重，所以矩阵乘向量 $W^{(l)} a^{(l-1)}$ 一口气就把这一层所有神经元的加权和全都算出来了！</p>
+            </div>
+
+            <!-- ==================== PART 3 ==================== -->
+            <div class="part-label">PART 3 · 手把手矩阵手算：两层 ReLU 网络如何破解 XOR</div>
+            <h2>10.3 经典例题：XOR 异或分类完整矩阵板书推演 <span class="src">P40–44</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：XOR 为什么曾让第一代 AI 陷入寒冬？</div>
+              <p><strong>异或（XOR）</strong>是只有 4 个点的极简规律：输入 $(x_1, x_2)$ 两个数<strong>相同</strong>时输出 $0$（即 $(0,0)\to 0,\; (1,1)\to 0$），<strong>不同</strong>时输出 $1$（即 $(0,1)\to 1,\; (1,0)\to 1$）。你在纸上画一个正方形的四个角：左下和右上画圈（0），左上和右下画叉（1）——你会发现<strong>无论怎么拿直尺比划，都不可能一刀把两个圈和两个叉分开</strong>！1969 年 Minsky 指出单层感知机连 XOR 都分不开，直接引发了神经网络第一次低谷。下面我们跟着老师的两页完整板书，亲手算一遍<strong>只加 1 个隐藏层（2 个 ReLU 神经元）</strong>如何轻松破局！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec10/p042.png" alt="XOR 第一层矩阵前向计算与 ReLU 激活板书" loading="lazy">
+              <figcaption><strong>图 6：课堂板书（上）——把 4 个样本排成 2×4 输入矩阵，一步算出隐藏层 $z^{(1)}$ 与 ReLU 输出 $a^{(1)}$</strong> <span class="src">P41</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 6：隐藏层计算）</div>
+              <ol>
+                <li><strong>看右上角网络图与输入矩阵（黄色荧光笔）</strong>：我们有 4 个二维样本，把它们竖着排成 4 列，拼成一个 $2\times 4$ 矩阵 $a^{(0)} = X = \begin{bmatrix}0 &amp; 0 &amp; 1 &amp; 1\\ 0 &amp; 1 &amp; 0 &amp; 1\end{bmatrix}$（第 1 列是点 $(0,0)$，第 2 列是 $(0,1)$，第 3 列是 $(1,0)$，第 4 列是 $(1,1)$）。</li>
+                <li><strong>读权重矩阵 $W^{(1)}$ 和偏置 $b^{(1)}$</strong>：右上角图中 $x_1, x_2$ 连向两个隐藏神经元的 4 条边权重全是 $1$（老师画了 4 个红圈），因此 $W^{(1)} = \begin{bmatrix}1 &amp; 1\\ 1 &amp; 1\end{bmatrix}$；左下角偏置节点 <code>+1</code> 连向上面隐藏神经元权重为 $0$、连向下面隐藏神经元权重为 $-1$，因此 $b^{(1)} = \begin{bmatrix}0\\ -1\end{bmatrix}$。</li>
+                <li><strong>执行矩阵乘法（红笔第 2–4 行）</strong>：先算 $W^{(1)} a^{(0)}$，每一列其实就是把 $x_1 + x_2$ 算两遍：
+                  $$W^{(1)} a^{(0)} = \begin{bmatrix}1 &amp; 1\\ 1 &amp; 1\end{bmatrix}\begin{bmatrix}0 &amp; 0 &amp; 1 &amp; 1\\ 0 &amp; 1 &amp; 0 &amp; 1\end{bmatrix} = \begin{bmatrix}0 &amp; 1 &amp; 1 &amp; 2\\ 0 &amp; 1 &amp; 1 &amp; 2\end{bmatrix}.$$
+                  再加上广播到 4 列的偏置（第一行全加 $0$，第二行全加 $-1$）：
+                  $$z^{(1)} = \begin{bmatrix}0 &amp; 1 &amp; 1 &amp; 2\\ 0 &amp; 1 &amp; 1 &amp; 2\end{bmatrix} + \begin{bmatrix}0 &amp; 0 &amp; 0 &amp; 0\\ -1 &amp; -1 &amp; -1 &amp; -1\end{bmatrix} = \begin{bmatrix}0 &amp; 1 &amp; 1 &amp; 2\\ -1 &amp; 0 &amp; 0 &amp; 1\end{bmatrix}.$$</li>
+                <li><strong>套上 ReLU 激活函数（右下角蓝笔 + 黄色高亮）</strong>：$\text{ReLU}(u) = \max\{0, u\}$，作用很简单——<strong>把所有负数直接砍成 $0$，非负数原封不动</strong>！上式中唯一一个负数是左下角的 $-1$，砍成 $0$ 后得到隐藏层输出：
+                  $$a^{(1)} = \begin{bmatrix}0 &amp; 1 &amp; 1 &amp; 2\\ 0 &amp; 0 &amp; 0 &amp; 1\end{bmatrix}.$$
+                  <strong>神奇的事情发生了！</strong>第 2 列 $(0,1)$ 和第 3 列 $(1,0)$ 经变换后都变成了同一个新坐标 $\begin{bmatrix}1\\ 0\end{bmatrix}$！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec10/p043.png" alt="XOR 第二层输出计算完成分类板书" loading="lazy">
+              <figcaption><strong>图 7：课堂板书（下）——把隐藏层输出 $a^{(1)}$ 乘上输出层权重 $(1, -2)$，精准输出 $(0, 1, 1, 0)$！</strong> <span class="src">P41 续</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 7：输出层计算）</div>
+              <ol>
+                <li><strong>看输出层权重</strong>：网络图最右侧两个隐藏节点连向输出 $y$ 的权重分别是 $1$ 和 $-2$，偏置为 $0$，即 $W^{(2)} = \begin{bmatrix}1 &amp; -2\end{bmatrix},\; b^{(2)} = 0$。</li>
+                <li><strong>代入计算（蓝笔部分）</strong>：逐列做内积（第一行 $\times 1 +$ 第二行 $\times (-2)$）：
+                  $$z^{(2)} = \begin{bmatrix}1 &amp; -2\end{bmatrix}\begin{bmatrix}0 &amp; 1 &amp; 1 &amp; 2\\ 0 &amp; 0 &amp; 0 &amp; 1\end{bmatrix} + \begin{bmatrix}0 &amp; 0 &amp; 0 &amp; 0\end{bmatrix} = \begin{bmatrix}0 &amp; 1 &amp; 1 &amp; 0\end{bmatrix}.$$
+                  <ul>
+                    <li>第 1 列 $(0,0) \to 1\times 0 - 2\times 0 = \mathbf{0}$；</li>
+                    <li>第 2 列 $(1,0) \to 1\times 1 - 2\times 0 = \mathbf{1}$；</li>
+                    <li>第 3 列 $(1,0) \to 1\times 1 - 2\times 0 = \mathbf{1}$；</li>
+                    <li>第 4 列 $(2,1) \to 1\times 2 - 2\times 1 = \mathbf{0}$！</li>
+                  </ul>
+                </li>
+                <li>对照右下角老师用绿/黄荧光笔标注的真值 $y = (0, 1, 1, 0)$：<strong>四个点 100% 精准匹配！</strong></li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec10/p044.png" alt="XOR 从原始空间到隐藏层新空间的几何扭曲图" loading="lazy">
+              <figcaption><strong>图 8：几何视角回看 XOR——隐藏层把原本对角交错的四个点“折”到了同一条斜线两侧</strong> <span class="src">P42</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 8）：</strong>这是理解“神经网络到底在干什么”最震撼的一张图！左图是原始输入空间 $(x_1, x_2)$，绿色圈 $(0,0), (1,1)$ 和橙色叉 $(0,1), (1,0)$ 对角锁死，直线怎么画都切不开；经过隐藏层 ReLU 变换后（右图），原本分散在对角线的两个橙色叉被<strong>折叠重合</strong>到了点 $(1,0)$，而两个绿色圈 $(0,0)$ 和 $(2,1)$ 落在它的左上方——此时输出层 $h_1 - 2h_2 = 0.5$ 只需要画一条简单的直线就把它们彻底切分！<strong>所有深度神经网络的本质都是如此：前面层负责把扭曲的输入空间不断“折叠拉直”，最后一层只需一刀切开。</strong>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec10/p071.png" alt="课堂 Quiz 两层 ReLU FNN 手算前向传播板书" loading="lazy">
+              <figcaption><strong>图 9：课堂 Quiz 实战板书——考场必考的“看神经网络图手算前向输出”</strong> <span class="src">P67</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 9：P67 课堂 Quiz）</div>
+              <p><strong>看懂图的关键</strong>：灰色圆圈 <code>+1</code> 代表偏置项！输入给定 $x_1 = 1,\; x_2 = 1$，隐藏层激活函数为 ReLU（老师简写为 $R(\cdot)$）：</p>
+              <ul>
+                <li><strong>算上面隐藏节点 $z_1$</strong>：三条入边分别来自 <code>+1</code>（权 $1$）、$x_1$（红圈权 $-1$）、$x_2$（权 $2$），加权求和再过 ReLU：
+                  $$z_1 = R\bigl(1\times 1 + (-1)\times 1 + 2\times 1\bigr) = R(-1 + 2 + 1) = R(2) = \mathbf{2}.$$</li>
+                <li><strong>算下面隐藏节点 $z_2$</strong>：三条入边来自 <code>+1</code>（黄底权 $2$）、$x_1$（红字权 $-4$）、$x_2$（黄底权 $-1$）：
+                  $$z_2 = R\bigl(2\times 1 + (-4)\times 1 + (-1)\times 1\bigr) = R(-4 - 1 + 2) = R(-3) = \mathbf{0}\; (\text{负数被 ReLU 砍成 } 0!).$$</li>
+                <li><strong>算最终输出 $y$</strong>：$y = 1\cdot z_1 + 1\cdot z_2 = 2 + 0 = \mathbf{2}$。</li>
+              </ul>
+            </div>
+
+            <h2>10.4 万能逼近定理（UAT）与“为什么一定要做深？” <span class="src">P43–51</span></h2>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec10/p046.png" alt="万能逼近定理用阶跃函数拼出局部脉冲逼近任意曲线" loading="lazy">
+              <figcaption><strong>图 10：万能逼近定理直观构造——每两个神经元相减拼出一根“积木柱子”，无数根柱子就能拼出任何连续函数</strong> <span class="src">P44</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 10）：</strong>万能逼近定理（Universal Approximation Theorem）说：只要隐藏层神经元足够多，<strong>仅仅 1 个隐藏层</strong>就能以任意精度逼近闭区间上任何连续函数。图中老师画出了极其好懂的构造法：取两个错开一小步的阶跃函数（或陡峭 Sigmoid），一个在 $x_{i-1}$ 处跳到 1、另一个在 $x_i$ 处跳到 1，两者一减 $g_i(x) = \alpha_i[f(x-x_{i-1}) - f(x-x_i)]$ 就正好变成一根只落在小区间 $[x_{i-1}, x_i]$ 上、高度为 $\alpha_i$ 的“窄柱子”！把成千上万根不同高度的柱子并排加起来，就像微积分里的黎曼和一样，什么形状的曲线都能拼出来！
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec10/p050.png" alt="深度网络的乘法效应 vs 浅层网络的加法效应" loading="lazy">
+              <figcaption><strong>图 11：深度的威力（Multiply vs. Addition）——浅层靠“加法”拼区域，深层靠逐层复合的“乘法”指数级造区域！</strong> <span class="src">P47</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 11）：</strong>既然单隐藏层已经万能，为什么今天的大模型动辄几十上百层？因为图 10 那种“一根一根摆积木”的浅层做法是<strong>加法</strong>——想把曲线画细 100 倍，神经元数量得暴涨 100 倍（高维下更是指数爆炸，根本训不动）；而图 11 展示了增加<strong>深度（层数）</strong>的魔法：每一层都在对上一层的输出进行再次折叠（就像反复对折一张纸再剪一刀，折 10 次剪一刀能剪出 $2^{10}=1024$ 个洞！），这种<strong>乘法复合效应</strong>让深层网络用极少的参数就能刻画极其复杂的现实模式！
+            </div>
+
+            <div class="supp-block" data-title="端到端学习（End-to-End Learning）整体优化思想" data-src="原课件 P52 (Supplement)">
+              <p>原课件 <strong>P52（页码 49：端到端 <code>Supplement</code>）</strong>以经典卷积网络 LeNet 为例介绍了深度学习的<strong>端到端（End-to-End）</strong>理念：不再像传统机器学习那样把“人工提取特征”和“分类器训练”割裂成两步，而是把从原始输入像素到最终分类输出的所有层连成一个整体统一优化，而打通整条链路的关键正是下一节要讲的<strong>误差信号反向传播</strong>。</p>
+              <p><em>考前定心丸：整份 <code>Lec10-11</code>（106 页）中，<strong>仅 P52 这一页标为 <code>(Supplement)</code></strong>；其余全部核心章节（激活函数、XOR 矩阵推演、UAT、反向传播、计算图自动微分、鞍点与 GD 非凸 $O(1/\epsilon^2)$ 证明）均属期中后 60% 核心必考范围！</em></p>
+            </div>
+
+            <!-- ==================== PART 4 ==================== -->
+            <div class="part-label">PART 4 · 误差反向传播（BACKPROPAGATION）逐行拆解</div>
+            <h2>10.5 从 1-1-1 彩色板书到一般矩阵公式与计算图 <span class="src">P51–66</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：反向传播到底在干什么？——“工厂追责链”！</div>
+              <p>神经网络里有成千上万个参数 $w$，我们想用梯度下降来调参，就必须知道<strong>损失 $L$ 对每一个权重 $w$ 的偏导数 $\frac{\partial L}{\partial w}$</strong>（也就是“把这个旋钮调大一点点，最终误差会变大还是变小、变化多快？”）。</p>
+              <p>想象一条三步流水线：原料 $x \xrightarrow{\text{工人 } w'} \text{半成品 } v \xrightarrow{\text{工人 } w} \text{成品 } f \to \text{质检扣分 } L$。如果最终成品被扣分了，质检员先算自己对成品的敏感度 $\frac{\partial L}{\partial f}$，然后<strong>从后往前</strong>把这张“追责单”传给工人 $w$，工人 $w$ 算出自己的责任后，再顺手把追责单乘以自己的环节系数往回传给工人 $w'$——整个过程<strong>绝不从头重复算之前算过的东西</strong>，这就是<strong>误差反向传播（Backpropagation）</strong>的全部秘密！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec10/p060.png" alt="1-1-1 极简神经网络反向传播彩色板书推导" loading="lazy">
+              <figcaption><strong>图 12：全讲最核心板书——1-1-1 网络反向传播链式法则四色拆解与 <code>existing info.</code> 复用精髓！</strong> <span class="src">P57</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 12：四色高亮逐项翻译）</div>
+              <p>请紧盯老师在图 12 中极其精心的<strong>四种颜色高亮（天蓝、淡黄、草绿、粉红）</strong>与右侧红框：</p>
+              <ol>
+                <li><strong>先看右侧红框（前向传播三步，把结果全存下来！）</strong>：
+                  $$z = w' \cdot x, \qquad \colorbox{#d7f5dc}{$v = \phi(z)$}, \qquad \colorbox{#fff4bd}{$f = w \cdot v$}.$$
+                  损失函数取平方误差 $L = (y - f)^2 = (f - y)^2$。我们的目标是求 $\frac{\partial L}{\partial w}$ 和 $\frac{\partial L}{\partial w'}$。</li>
+                <li><strong>第一行蓝笔：先求靠后的权重 $w$ 的梯度</strong>：
+                  $$\frac{\partial L}{\partial w} = \underbrace{\frac{\partial L}{\partial f}}_{\text{天蓝：} 2(f-y)} \cdot \frac{\partial f}{\partial w} = \colorbox{#ccf2ff}{$2(f-y)$} \cdot v.$$
+                  注意：这里既算出了天蓝色的上游误差 $\frac{\partial L}{\partial f} = 2(f-y)$，又直接用到了前向存好的 $v$！</li>
+                <li><strong>第二行红笔：再往前推一层，求靠前的权重 $w'$ 的梯度</strong>：沿着反向路径 $L \leftarrow f \leftarrow v \leftarrow z \leftarrow w'$ 连乘四段导数：
+                  $$\frac{\partial L}{\partial w'} = \underbrace{\frac{\partial L}{\partial f}}_{\text{天蓝}} \cdot \underbrace{\frac{\partial f}{\partial v}}_{\text{淡黄}} \cdot \underbrace{\frac{\partial v}{\partial z}}_{\text{草绿}} \cdot \underbrace{\frac{\partial z}{\partial w'}}_{\text{粉红}} = \colorbox{#ccf2ff}{$2(f-y)$} \cdot \colorbox{#fff4bd}{$w$} \cdot \colorbox{#d7f5dc}{$v(1-v)$} \cdot \colorbox{#ffd9f2}{$x$}.$$</li>
+                <li><strong>最画龙点睛的一笔——老师画出的长蓝箭头 <code>existing info.</code></strong>：
+                  <ul>
+                    <li>天蓝色的 $2(f-y)$：刚才算 $\frac{\partial L}{\partial w}$ 时<strong>已经算过了，直接抄！</strong></li>
+                    <li>草绿色的 $\frac{\partial v}{\partial z} = \phi'(z) = \phi(z)(1-\phi(z)) = v(1-v)$：因为前向传播时已经把 $v=\phi(z)$ 算出来存好了，连指数函数都不用再算，<strong>直接拿存好的 $v$ 代入 $v(1-v)$！</strong></li>
+                    <li>粉红色的 $x$ 与淡黄色的 $w$：现成已知！</li>
+                  </ul>
+                  这就叫<strong>反向传播的本质：前向算一遍存中间值，反向传一遍复用后层梯度，把指数级重复求导压缩成线性复杂度！</strong></li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec10/p061.png" alt="Sigmoid 与 ReLU 导数推导课堂板书" loading="lazy">
+              <figcaption><strong>图 13：课堂板书——期末大题 #5(1) 必考证明：$\phi'(x) = \phi(x)(1-\phi(x))$ 与 ReLU 导数约定</strong> <span class="src">P58</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 13：期末大题 #5 第一问标准答案！）</div>
+              <p><strong>左侧 Sigmoid 求导（务必背下这三行，考场送分题！）</strong>：设 $\phi(x) = \frac{1}{1+e^{-x}} = (1+e^{-x})^{-1}$，用幂函数复合求导：</p>
+              $$\phi'(x) = -(1+e^{-x})^{-2} \cdot (-e^{-x}) = \frac{e^{-x}}{(1+e^{-x})^2}.$$
+              <p>接着看老师画的<strong>两个红方框</strong>——把分母拆成两份：</p>
+              $$\phi'(x) = \boxed{\frac{e^{-x}}{1+e^{-x}}} \cdot \boxed{\frac{1}{1+e^{-x}}} = \underbrace{\left(1 - \frac{1}{1+e^{-x}}\right)}_{1 - \phi(x)} \cdot \underbrace{\frac{1}{1+e^{-x}}}_{\phi(x)} = \phi(x)\bigl(1 - \phi(x)\bigr).$$
+              <p><strong>右侧 ReLU 求导</strong>：$x &gt; 0$ 斜率为 $1$，$x &lt; 0$ 斜率为 $0$；在尖点 $x = 0$ 处虽然数学上不可微，但工程上直接规定 <code>set φ'(0) = 0</code>（见老师红笔）。</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec10/p065.png" alt="反向传播算法矩阵形式总结图" loading="lazy">
+              <figcaption><strong>图 14：推广到任意 $L$ 层神经网络——反向传播算法标准矩阵形式</strong> <span class="src">P61</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 14，直接对应期末判断题 #6！）：</strong>把图 12 里的“上游传下来的天蓝+淡黄+草绿打包结果”起一个专门的名字，叫第 $l$ 层的<strong>误差信号（Error Signal）</strong>：$\delta^{(l)} := \frac{\partial L}{\partial z^{(l)}}$（即损失对第 $l$ 层激活前净输入 $z^{(l)}$ 的梯度）。于是任意深层的反向传播被优雅地浓缩为图中仅有的两步循环：
+              <ol>
+                <li><strong>先算最末输出层（$l = L$）</strong>：直接对损失求导得 $\delta^{(L)} = \nabla_f \ell$，顺手算出末层权重梯度 $\nabla_{W^{(L)}} \ell = \delta^{(L)} (v^{(L-1)})^\top$（$v^{(L-1)}$ 即倒数第二层的激活输出）。</li>
+                <li><strong>从后往前逐层递推（$l = L-1, L-2, \dots, 1$）</strong>：
+                  $$\delta^{(l)} = \phi'(z^{(l)}) \odot \Bigl((W^{(l+1)})^\top \delta^{(l+1)}\Bigr), \qquad \nabla_{W^{(l)}}\ell = \delta^{(l)} (v^{(l-1)})^\top, \qquad \nabla_{b^{(l)}}\ell = \delta^{(l)}.$$
+                  （其中 $\odot$ 表示两个同维向量<strong>对应位置相乘</strong>，叫 Hadamard 积。）</li>
+              </ol>
+              <p><strong>核对期末判断题 #6 的下标陷阱！</strong>样卷第 6 题把层号平移了一下，写成 $z^{(k+1)} = W^{(k)}\phi(z^{(k)}) + b^{(k)}$，问“算 $\frac{\partial L}{\partial b^{(k)}}$ 是否只用 $\delta^{(k+1)}$ 即可？”——看公式一目了然：$b^{(k)}$ 是直接加在 $z^{(k+1)}$ 上的（$\frac{\partial z^{(k+1)}}{\partial b^{(k)}} = I$），所以 $\frac{\partial L}{\partial b^{(k)}} = \frac{\partial L}{\partial z^{(k+1)}}\cdot I = \delta^{(k+1)}$，<strong>确实只用 $\delta^{(k+1)}$，完全正确 ✓</strong>！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec10/p068.png" alt="计算图 DAG 与自动微分示意图" loading="lazy">
+              <figcaption><strong>图 15：计算图（Directed Acyclic Graph）——PyTorch 与 MicroGPT 自动微分的底层引擎</strong> <span class="src">P64</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 15）：</strong>既然我们已经懂了反向传播，写代码时难道每换一个网络架构（CNN、ResNet、Transformer）都要手动推导一遍矩阵求导吗？不需要！图 15 展示了现代深度学习框架（PyTorch）的杀手锏——<strong>计算图（DAG）与自动微分（Autodiff）</strong>：无论网络多复杂，底层全是由加、乘、指数、ReLU 这几种极简基本运算拼成的有向无环图。前向执行时框架自动记下图的拓扑结构，调用 <code>loss.backward()</code> 时沿<strong>逆拓扑序</strong>自动执行链式法则（若某变量被多条分支复用，则把各分支传回来的梯度<strong>相加</strong>）。
+            </div>
+
+            <div class="widget" data-widget="bp-lab">
+              <div class="widget-h"><span class="badge">交互演示</span><span>期末大题 #5（2-2-1 Sigmoid 网络）前向/反向传播手把手追踪器</span></div>
+              <div class="widget-b">
+                <p class="widget-note">完整复现<strong>期末样卷计算大题 #5</strong>！先用默认参数核对每个节点的前向值 $v_1^{(1)}=0.5, v_2^{(1)}=0.5, f=1.0$ 与最终目标梯度 $\frac{\partial L}{\partial w_{1,1}^{(1)}} = -0.1250$，再试着改大 $w_{11}^{(1)}$ 感受 Sigmoid 饱和区导数骤减的现象！</p>
+                <div class="ctrl">
+                  <label>$x_1$: <input id="bpX1" type="number" step="0.5" value="-1" style="width:62px;"></label>
+                  <label>$x_2$: <input id="bpX2" type="number" step="0.5" value="1" style="width:62px;"></label>
+                  <label>$w_{11}^{(1)}$: <input id="bpW11" type="number" step="0.1" value="0.5" style="width:62px;"></label>
+                  <label>$w_{12}^{(1)}$: <input id="bpW12" type="number" step="0.1" value="0.5" style="width:62px;"></label>
+                  <label>$w_1^{(2)}$: <input id="bpV1" type="number" step="0.1" value="1" style="width:62px;"></label>
+                  <button class="btn primary" id="bpExamBtn" type="button">恢复期末大题 #5 设定</button>
+                </div>
+                <svg id="bpSvg" viewBox="0 0 660 230" width="660" height="230"></svg>
+                <div class="stats" id="bpStats"></div>
+                <div class="out" id="bpOut"></div>
+              </div>
+            </div>
+
+            <!-- ==================== PART 5 ==================== -->
+            <div class="part-label">PART 5 · 深度学习的非凸优化、鞍点与 GD 收敛板书证明</div>
+            <h2>10.6 非凸损失面、高维鞍点与 GD 找驻点 $O(1/\epsilon^2)$ 全证明 <span class="src">P68–97</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：凸优化像“一口光滑大锅”，深度学习非凸优化像“喜马拉雅群山”</div>
+              <p>线性回归和 Logistic 回归都是凸函数，地形就像一口圆碗，不管把弹珠扔在碗边哪里，顺坡往下滚一定会滚到唯一的碗底（全局最优）。但神经网络里大量参数相乘、又套着非线性激活函数，地形瞬间变成连绵起伏的复杂山脉（<strong>非凸优化</strong>）——你甚至可以把隐藏层两个神经元编号互换，立刻造出另一个一模一样的山谷！</p>
+              <p>过去大家以为“神经网络难训是因为山谷太多、容易掉进很烂的浅坑（糟糕局部极小值）”；但现代高维数学研究揭示了颠覆性的真相：<strong>高维空间里的主要障碍其实是“马鞍形的山口（鞍点 Saddle Points）”！</strong></p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec10/p075.png" alt="深度神经网络非凸损失曲面 3D 可视化" loading="lazy">
+              <figcaption><strong>图 16：真实深度神经网络的 3D 非凸损失地形——左图无残差连接崎岖险峻，右图加残差后显著平坦光滑</strong> <span class="src">P71</span></figcaption>
+            </figure>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec10/p080.png" alt="高维非凸优化核心挑战：鞍点 Saddle Point 几何图与标注" loading="lazy">
+              <figcaption><strong>图 17：鞍点（Saddle Point）——梯度 $\nabla f = 0$（脚下平的），但沿前后方向是山谷、沿左右方向却是悬崖下坡！</strong> <span class="src">P76</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 17，直接命中期末判断题 #8！）：</strong>为什么高维空间里几乎全是鞍点而极少出现“糟糕的局部极小值”？打个极好懂的概率比方：一个临界点（梯度为 0）要成为“局部极小值”，必须要求它周围<strong>所有 $d$ 个正交方向全部向上翘</strong>（Hessian 全部 $d$ 个特征值都 $&gt; 0$）。假设在高损失区域每个方向向上翘的概率是 $1/2$，那么在 100 万维神经网络里，100 万个方向碰巧同时向上翘的概率只有 $(1/2)^{1,000,000} \approx 0$！几乎必然总有某些方向是往下坡弯的——那就是<strong>鞍点</strong>！
+              <p>因此<strong>期末判断题 #8</strong>：“‘训练困难主要是因为存在大量糟糕的局部最小值’这一说法并不准确” → <strong>正确 ✓</strong>！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec10/p088.png" alt="带噪声扰动的 SGD 高效逃离鞍点示意图" loading="lazy">
+              <figcaption><strong>图 18：好消息——纯确定性 GD 可能卡在鞍点，而 SGD 自带的随机小噪声会轻易把参数推下下坡逃离鞍点！</strong> <span class="src">P82</span></figcaption>
+            </figure>
+
+            <h3>核心理论证明：非凸光滑函数下，GD 找 $\epsilon$-驻点为何需要 $O(1/\epsilon^2)$ 步？ <span class="src">P78–79, HW1 P5b</span></h3>
+            <p>因为寻找非凸函数的全局最优解是 <strong>NP-Hard</strong>（多项式时间内无解），优化理论把目标务实地调整为：<strong>找到梯度足够小的驻点</strong> $\|\nabla f(x)\| \le \epsilon$。下面跟着老师的两页完整红蓝板书，从头到尾零跳跃走一遍证明（这也是 <strong>HW1 Problem 5b</strong> 的原题证明！）：</p>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec10/p083.png" alt="非凸光滑函数 GD 下降引理证明第一步板书" loading="lazy">
+              <figcaption><strong>图 19：课堂板书（证明第一步）——将 $x^{t+1}-x^t = -\frac{1}{L}\nabla f(x^t)$ 代入下降引理</strong> <span class="src">P79 上</span></figcaption>
+            </figure>
+            <figure class="fig">
+              <img src="../assets/figs/lec10/p085.png" alt="非凸光滑函数 GD 望远镜求和导出 O(1/epsilon^2) 板书" loading="lazy">
+              <figcaption><strong>图 20：课堂板书（证明第二步）——望远镜求和 + 放缩最小值，一步导出 $t \ge O(1/\epsilon^2)$！</strong> <span class="src">P79 下</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 19–20：完全不用凸性假设的 5 行满分证明！）</div>
+              <ol>
+                <li><strong>Step 1（图 19 绿笔高亮）</strong>：因为采用固定步长 $\eta = \frac{1}{L}$ 的 GD，有 $x^{t+1} - x^t = -\frac{1}{L}\nabla f(x^t)$。把它代入 $L$-光滑的<strong>下降引理</strong>（<code>descent lemma</code>）：
+                  $$f(x^{t+1}) \le f(x^t) + \langle \nabla f(x^t),\, -\tfrac{1}{L}\nabla f(x^t)\rangle + \frac{L}{2}\left\|-\tfrac{1}{L}\nabla f(x^t)\right\|_2^2.$$</li>
+                <li><strong>Step 2（合并同类项）</strong>：内积项是 $-\frac{1}{L}\|\nabla f(x^t)\|^2$，平方项是 $+\frac{L}{2}\cdot\frac{1}{L^2}\|\nabla f(x^t)\|^2 = +\frac{1}{2L}\|\nabla f(x^t)\|^2$。合并得：
+                  $$f(x^{t+1}) \le f(x^t) - \left(\frac{1}{L} - \frac{1}{2L}\right)\|\nabla f(x^t)\|^2 = f(x^t) - \frac{1}{2L}\|\nabla f(x^t)\|^2.$$</li>
+                <li><strong>Step 3（移项并对 $k=0,1,\dots,t-1$ 望远镜求和，见图 20 红笔）</strong>：先把梯度平方单独挪到左边：$\|\nabla f(x^k)\|^2 \le 2L\bigl(f(x^k) - f(x^{k+1})\bigr)$。从 $k=0$ 加到 $t-1$，右边相邻项 $-f(x^1)+f(x^1)$ 全部正负抵消，只剩头尾：
+                  $$\sum_{k=0}^{t-1} \|\nabla f(x^k)\|^2 \le 2L\bigl(f(x^0) - f(x^t)\bigr).$$</li>
+                <li><strong>Step 4（利用函数有下界 $f(x^t) \ge f(x^*)$ 放缩两边，见图 20 蓝笔）</strong>：
+                  <ul>
+                    <li>左边 $t$ 个非负数相加，必 $\ge t$ 倍的其中最小者：$\text{LHS} \ge t \cdot \min_{0\le k &lt; t}\|\nabla f(x^k)\|^2$；</li>
+                    <li>右边因 $f(x^t) \ge f(x^*)$（或 $f_{\inf}$），故 $\text{RHS} \le 2L\bigl(f(x^0) - f(x^*)\bigr)$。</li>
+                  </ul>
+                </li>
+                <li><strong>Step 5（两边除以 $t$ 再开根号，见图 20 底部）</strong>：
+                  $$\min_{0\le k &lt; t} \|\nabla f(x^k)\| \le \sqrt{\frac{2L\bigl(f(x^0) - f(x^*)\bigr)}{t}} \le \epsilon \;\Longleftrightarrow\; t \ge \frac{2L\bigl(f(x^0)-f(x^*)\bigr)}{\epsilon^2} = O\!\left(\frac{1}{\epsilon^2}\right)!$$
+                  <strong>全程完全没有用到凸性！</strong>只要函数光滑且有下界，GD 就保证能找到梯度任意小的驻点。（同理，随机版本的 SGD 受梯度方差影响需要 $O(1/\epsilon^4)$ 步 <span class="src">P80</span>。）</li>
+              </ol>
+            </div>
+
+            <div class="box def">
+              <div class="box-h"><span class="tag">现代优化器进化地图</span><span>从 SGD 到 AdaGrad、RMSProp、Adam 与 Muon</span><span class="src">P84–95</span></div>
+              <ul>
+                <li><strong>AdaGrad (2011)</strong>：给每个参数单独维护历史梯度平方累加和 $G_t = \sum_{\tau=1}^t g_\tau^2$，步长除以 $\sqrt{G_t + \epsilon}$——梯度大的方向步长自动变小、稀疏特征步长更大；缺点是分母单调增长导致训练后期学习率饿死归零。</li>
+                <li><strong>RMSProp (2012)</strong>：把直接累加改成<strong>指数移动平均（EMA）</strong> $v_t = \beta v_{t-1} + (1-\beta)g_t^2$，遗忘陈旧梯度，解决步长过早归零。</li>
+                <li><strong>Adam (2014)</strong>：<strong>动量（一阶矩 $m_t$）+ RMSProp（二阶矩 $v_t$）+ 冷启动偏差修正</strong>，深度学习十余年来的默认基准优化器。</li>
+                <li><strong>Muon (2024–2026)</strong>：专为神经网络二维权重矩阵设计，通过牛顿-舒尔茨迭代对动量矩阵做正交化更新，已进入 PyTorch 并经 Kimi 改进为 MuonClip 用于万亿参数大模型预训练。</li>
+              </ul>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">零基础自测：如果把一个 10 层神经网络的所有激活函数都换成 $f(z) = 3z + 1$，它能解决 XOR 异或分类问题吗？为什么？<span class="src">P35</span></div>
+              <div class="a"><div class="a-body">
+                <p><strong>绝对不能！</strong>如本讲图 3 板书所证，任意多层线性函数的复合最终都等价于单层线性函数 $\tilde{w}^\top x + \tilde{b}$，其决策边界只能是一条直线，而 XOR 四个点在二维平面上呈对角交叉，任何直线都无法把它们分开。必须引入 ReLU / Sigmoid 等<strong>非线性</strong>激活函数才能把空间折叠成线性可分！</p>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">为什么反向传播算法比“对每个权重分别独立求一次导”快上成千上万倍？<span class="src">P57–61</span></div>
+              <div class="a"><div class="a-body">
+                <p>因为多层复合求导存在大量重叠的公共子表达式（如图 12 中的上游误差 $2(f-y)$ 与前向激活值 $v=\phi(z)$）。反向传播采用<strong>动态规划思想</strong>：前向传播一次缓存所有中间值 $z^{(l)}, a^{(l)}$，再从输出层往输入层反向递推一次误差信号 $\delta^{(l)}$，每一层只需做一次矩阵乘即可复用全部后层计算结果，因此算完<strong>全部数百万个参数梯度</strong>的总耗时，仅仅约等于做 2 次前向传播的耗时！</p>
+              </div></div>
+            </div>
+
+            <h2>★ 本讲速记</h2>
+            <div class="recap">
+              <div class="card">
+                <h4>神经网络与反向传播铁律</h4>
+                <p>激活函数必须非线性（否则多层塌缩为单层）；Sigmoid 导数 $\phi(1-\phi)\le 0.25$ 易梯度消失，首选 ReLU；两层 ReLU 破 XOR；<br>反向传播核心：$\delta^{(l)}=\phi'(z^{(l)})\odot((W^{(l+1)})^\top\delta^{(l+1)})$，$\partial L/\partial b^{(k)}=\delta^{(k+1)}$。</p>
+              </div>
+              <div class="card">
+                <h4>非凸优化核心认知</h4>
+                <p>高维非凸主要困难是<strong>大量鞍点</strong>而非糟糕局部极小，SGD 噪声助力逃离鞍点；光滑有下界非凸函数用 $\eta=1/L$ 的 GD 找 $\|\nabla f\|\le\epsilon$ 需 $O(1/\epsilon^2)$ 步（望远镜求和证）。</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

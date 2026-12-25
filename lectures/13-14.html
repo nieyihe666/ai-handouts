@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>13–14 强化学习：MDP、Bellman 与策略梯度 · 人工智能讲义</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/mathjax-config.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <script src="../assets/nav-data.js"></script>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/app.js"></script>
+  <script defer src="../assets/widgets.js"></script>
+</head>
+<body>
+  <div class="VPDocLayout">
+    <main class="VPDocMain">
+      <div class="VPDocContainer">
+        <div class="content-container">
+          <article class="vp-doc">
+            <div class="lec-kicker">ARTIFICIAL INTELLIGENCE · LECTURES 13–14</div>
+            <h1>强化学习入门：MDP、Bellman 方程与策略梯度（零基础详讲版）</h1>
+            <p class="lead">
+              期末样卷封面特别加红提醒：<strong>“本卷未涉及 RL 大题，但本学期课件讲了，期末极可能考计算大题！”</strong>如果你此前从未接触过强化学习，完全不用慌——本讲把 <strong>Lec13 Part 1 / Part 2</strong> 与 <strong>Lec14 Part 3</strong> 全部 100 页课件融会贯通，完整收录<strong>全部 20 张满宽高清原图与课堂手写板书</strong>：从“训小狗/打游戏”的零基础直觉出发，带你一步步建立严谨的 <strong>MDP 六元组</strong>、看懂 <strong>Bellman 方程与 $\gamma$-压缩证明</strong>，并逐行翻译老师在 Lec14 亲手演算的<strong>机器维修 MDP 全套板书（精确方程、迭代评估、最优方程猜解验证、值迭代 VI 与策略迭代 PI）</strong>，最后直通无模型深度强化学习的核心引擎——<strong>REINFORCE 策略梯度</strong>！
+            </p>
+            <div class="chips">
+              <span class="chip">来源：Lec13 Part1/2 + Lec14 Part3（共 100 页）</span>
+              <span class="chip">收录全部 20 张满宽高清原图与板书逐行翻译</span>
+              <span class="chip">1 个交互演示</span>
+              <span class="chip">零基础精读约 70 分钟</span>
+            </div>
+            <div class="ctrl">
+              <button class="btn" id="toggleAllQA" type="button">展开全部答案</button>
+              <span class="ctrl-legend">关联 <strong>期末选择 #9, #10 · 判断 #9 · 期末高危潜在 RL 计算大题</strong> · 点击任意大图可进一步全屏放大</span>
+            </div>
+
+            <p><strong>本讲结构</strong>：① RL 闭环、与监督学习本质对比（非 i.i.d.）、算法全景树与 State vs Observation → ② MDP 六元组、Gridworld 与回收机器人建模、策略数 $|A|^{|S|}$ → ③ 值函数 $V^\pi/Q^\pi$、Bellman 方程展开证明与 $\gamma$-压缩性证明 → ④ Lec14 机器维修 MDP 6 页完整手算板书（精确解、迭代评估、最优方程、VI 与 PI 全流程对比）→ ⑤ 模仿学习（Behavioral Cloning）与策略梯度定理 / REINFORCE。</p>
+
+            <!-- ==================== PART 1 ==================== -->
+            <div class="part-label">PART 1 · 强化学习框架：从“看标准答案”到“在试错中赚积分”</div>
+            <h2>13.1 智能体交互闭环、非 i.i.d. 数据与 RL 算法谱系 <span class="src">Lec13-P1 P3–8</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：强化学习（RL）就像教小朋友骑自行车或打游戏</div>
+              <p>前面 12 讲学的监督学习（比如认猫狗），好比老师手里有一本厚厚的<strong>标准习题册</strong>：每一张图旁边都清清楚楚写着标准答案（猫/狗），而且各道题之间互不相干（<strong>独立同分布 i.i.d.</strong>）。</p>
+              <p>但<strong>强化学习（Reinforcement Learning, RL）</strong>完全不一样！假设你要教一个 AI 下围棋或者走迷宫：没有人能在每一步都告诉你“这一步的标准坐标是什么”；你只能让 AI（<strong>智能体 Agent</strong>）亲自在棋盘/迷宫（<strong>环境 Environment</strong>）里不断试错——走了一步动作 $a_t$，环境变化到新局面 $s_{t+1}$，同时可能给一个得分或扣分（<strong>奖励 Reward</strong> $r_t$）。下围棋甚至要走完 200 步输赢揭晓时才给一次总分！AI 的唯一目标，就是学会一套挑动作的秘籍（<strong>策略 Policy</strong> $\pi$），让未来<strong>累计总得分最大化</strong>！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec13a/p003.png" alt="强化学习 Agent 与 Environment 交互闭环示意图" loading="lazy">
+              <figcaption><strong>图 1：强化学习最核心的闭环——智能体观察状态 $s$、执行动作 $a$，环境跃迁到新状态并反馈标量奖励 $r$</strong> <span class="src">RL-P1 P3</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 1）：</strong>牢记这个“状态 → 动作 → 奖励与新状态”的循环。与监督学习的一次性输入输出不同，RL 是一个<strong>随时间不断滚动的序列决策过程</strong>：智能体今天做的决定，会直接决定它明天会掉进坑里还是站上高台。
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec13a/p004.png" alt="监督学习 i.i.d. 与强化学习非 i.i.d. 本质对比图" loading="lazy">
+              <figcaption><strong>图 2：监督学习 vs 强化学习——RL 数据由交互动态生成，绝非 i.i.d. 且没有直接动作标签！（直接命中期末判断 #9）</strong> <span class="src">RL-P1 P4</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 2，秒杀期末判断题 #9！）：</strong>对比图 2 左右两栏，记住 RL 的两大本质难点：
+              <ul>
+                <li><strong>样本绝非独立同分布（Non-i.i.d.）</strong>：你在第 $t$ 步往左迈了一步，第 $t+1$ 步看到的新状态就和第 $t$ 步紧密因果绑定，一条轨迹里的样本存在强烈的时间相关性，且策略一更新，访问到的数据分布立刻跟着变！因此<strong>期末判断题 #9</strong>：“强化学习中通过环境交互得到的样本不天然满足 i.i.d. 假设” → <strong>完全正确 ✓</strong>！</li>
+                <li><strong>反馈稀疏且延迟（Delayed &amp; Evaluative Feedback）</strong>：环境只给你“打分”（比如得分 $+1$ 或撞墙 $-10$），不会像监督学习那样直接告诉你“正确动作应该是什么”。</li>
+              </ul>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec13a/p006.png" alt="强化学习经典算法全景分类树" loading="lazy">
+              <figcaption><strong>图 3：RL 算法全景地图——左侧直接优化策略（Policy-Based），右侧先学值函数再挑动作（Value-Based）</strong> <span class="src">RL-P1 P6</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 3）：</strong>这张全景树把整个强化学习江湖理得一清二楚：
+              <ul>
+                <li><strong>Model-Based（已知环境转移规则 $P, r$）</strong>：直接用<strong>动态规划（DP）</strong>精确求解，核心就是本讲 Part 3 要手算的<strong>策略迭代（PI）</strong>与<strong>值迭代（VI）</strong>；</li>
+                <li><strong>Model-Free（不知道环境规则，只能硬试错）</strong>：分两条路线——左侧<strong>策略搜索（Policy Gradient，如 REINFORCE）</strong>直接用神经网络输出动作概率；右侧<strong>基于值函数（Monte Carlo / TD / Q-Learning / DQN）</strong>先估出每个动作值多少分；两者强强联合就是现代最火的 <strong>Actor-Critic（如 PPO，也是大模型 RLHF 的核心！）</strong>。</li>
+              </ul>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec13a/p008.png" alt="真实环境状态 State 与传感器观测 Observation 因果图区别" loading="lazy">
+              <figcaption><strong>图 4：状态 $s_t$（满足马尔可夫性）与观测 $o_t$（如摄像头单帧图像）的本质区别</strong> <span class="src">RL-P1 P8</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 4）：</strong><strong>真实状态 $s_t$（State）</strong>包含决定未来演化所需的全部信息，满足<strong>马尔可夫性质（Markov Property）</strong>：“只要知道现在的状态 $s_t$ 和动作 $a_t$，下一刻变成什么 $s_{t+1}$ 就完全确定了概率分布，根本不需要翻看过去的历史 $s_0, \dots, s_{t-1}$”（所谓<strong>“已知现在，未来与过去无关”</strong>）。而机器人的摄像头拍到的画面只是<strong>观测 $o_t$（Observation）</strong>——比如一张静态照片里你看不出球往哪边飞（缺速度信息），此时属于部分可观测问题（POMDP）。本课程默认完全可观测，直接把 $s_t$ 当作已知状态建模为 <strong>MDP</strong>。
+            </div>
+
+            <!-- ==================== PART 2 ==================== -->
+            <div class="part-label">PART 2 · 马尔可夫决策过程（MDP）数学建模与经典实例</div>
+            <h2>13.2 MDP 六元组、Gridworld、回收机器人与策略空间 $|A|^{|S|}$ <span class="src">Lec13-P2 P3–16</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：把任何一款回合制游戏写成 6 个数学字母</div>
+              <p>要让数学家精确求解“怎么玩游戏得分最高”，我们必须把游戏规则规范地写成一个<strong>六元组 $M = (S, A, P, r, \mu, \gamma)$</strong>：
+                $S$ 是所有可能局面（状态集合）；$A$ 是你能按的所有按键（动作集合）；$P(s'\mid s,a)$ 是按完键后游戏跳转到下一局面 $s'$ 的概率；$r(s,a)$ 是这一步立刻赚到的金币；$\mu$ 是开局初始局面的概率分布；$\gamma \in [0,1)$ 是<strong>折扣因子（Discount Factor）</strong>——直观上就是“今天的 100 块钱比明天才到手的 100 块钱更值钱”，明天的钱要打个 $\gamma$ 折，后天打 $\gamma^2$ 折！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec13b/p004.png" alt="MDP 六元组定义与受控马尔可夫链展开图" loading="lazy">
+              <figcaption><strong>图 5：MDP 的正式数学定义 $M = (S, A, P, r, \mu, \gamma)$ 与随时间展开的状态-动作-奖励轨迹</strong> <span class="src">RL-P2 P4</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 5）：</strong>MDP 其实就是“人类可以每步插手选动作 $a_t$ 干预转移概率”的<strong>受控马尔可夫链</strong>。从初始状态 $s_0 \sim \mu$ 出发，智能体按照策略选 $a_0$，拿到即时奖励 $r_0 = r(s_0, a_0)$，环境按 $P(s_1 \mid s_0, a_0)$ 跳到 $s_1$，如此周而复始。
+              <p><strong>为什么无限步数必须引入折扣因子 $\gamma \in [0, 1)$？</strong>两大理由：① <strong>数学收敛保证</strong>：如果每步奖励绝对值不超过 $R_{\max}$，那么加了折扣后的无限项总回报 $\sum_{t=0}^\infty \gamma^t r(s_t, a_t)$ 必然被等比级数 $\frac{R_{\max}}{1-\gamma}$ 牢牢封顶，绝不会发散成 $\infty$；② <strong>调节远见程度</strong>：$\gamma = 0$ 表示“绝对短视”（只顾眼前这一步收益），$\gamma$ 越接近 $1$ 表示越有长远眼光（有效考虑步数约 $\frac{1}{1-\gamma}$）。</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec13b/p005.png" alt="Example 1 Gridworld 网格世界 MDP 经典例题" loading="lazy">
+              <figcaption><strong>图 6：经典例题 1（Gridworld 网格世界）——上下左右 4 个动作，撞墙 $-1$，踩传送门 $A$ 得 $+10$ 跳到 $A'$</strong> <span class="src">RL-P2 P5</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 6）：</strong>这是一个 $5\times 5$ 的网格世界（$|S|=25$ 个状态，$|A|=4$ 个方向动作）。在普通格子往界外走会撞墙留在原地并扣 $1$ 分；在网格里走一步普通路得 $0$ 分；最诱人的是特殊格子 $A$（无论按哪个方向键都立刻赚 $+10$ 分并传送到 $A'$）和 $B$（赚 $+5$ 分并传送到 $B'$）。你可以先直觉猜一猜：如果 $\gamma = 0.9$，所有格子最优的走法其实就是尽快奔向 $A$ 刷分！
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec13b/p006.png" alt="Example 2 回收机器人 Recycling Robot 文字设定" loading="lazy">
+              <figcaption><strong>图 7：经典例题 2（回收机器人 Recycling Robot）——两个电量状态与带随机性的动作后果</strong> <span class="src">RL-P2 P6</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 7）：</strong>比起确定性移动的网格世界，回收机器人展示了<strong>随机环境转移</strong>的建模方法：机器人只有两个状态 $S = \{\text{high}, \text{low}\}$（高电量/低电量）。高电量时可以选 <code>search</code>（出门捡易拉罐，收益高 $r_{\text{search}}$，但有概率 $1-\alpha$ 掉到低电量）或 <code>wait</code>（原地守株待兔，收益低 $r_{\text{wait}}$，稳保高电量）；低电量时还可以选 <code>recharge</code>（回家充电，收益 $0$，100% 恢复高电量）——要是低电量还硬要出门 <code>search</code>，就有概率 $1-\beta$ 电量耗尽趴窝被拖车救援，重罚 $-3$ 分！
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec13b/p007.png" alt="回收机器人 MDP 状态转移概率图" loading="lazy">
+              <figcaption><strong>图 8：回收机器人的标准 MDP 转移图——实心小黑点代表动作，引出的每条箭头标明转移概率与对应奖励</strong> <span class="src">RL-P2 P7</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 8）：</strong>看懂这种状态转移图是做期末 MDP 计算题的基本功！从大圆圈（状态 $s$）出发先经过小黑点（动作 $a$），再分叉出若干条箭头指向下一状态 $s'$，旁边标注 $(P(s'\mid s,a),\; r(s,a,s'))$。注意：当奖励依赖下一状态 $s'$ 时，该状态-动作对的<strong>期望即时奖励</strong>记为 $r(s,a) = \sum_{s'} P(s'\mid s,a) r(s,a,s')$。
+            </div>
+
+            <div class="box def">
+              <div class="box-h"><span class="tag">核心定义（直击期末选择题 #9！）</span><span>确定性平稳策略、策略空间大小与最优策略存在性</span><span class="src">RL-P2 P8–16, 期末选择 #9</span></div>
+              <ul>
+                <li><strong>确定性平稳策略（Deterministic Stationary Policy）</strong> $\pi: S \to A$：所谓“平稳”就是不管第几步，只要来到状态 $s$ 就用同一套规则；所谓“确定性”就是不掷骰子，在每个状态 $s$ 下死死固定只选 $1$ 个动作 $a = \pi(s)$。</li>
+                <li><strong>全体确定性平稳策略一共有多少种？（期末选择题 #9 = D！）</strong>：一共有 $|S|$ 个状态，每个状态独立地从 $|A|$ 个动作里挑 $1$ 个，由乘法原理，总数严格等于：
+                  $$|\Pi| = \underbrace{|A| \times |A| \times \dots \times |A|}_{|S|\text{ 个状态}} = \mathbf{|A|^{|S|}}!$$
+                  （例如后面的机器维修例题有 $|S|=3$ 个状态、$|A|=2$ 个动作，所以共有 $2^3 = 8$ 种确定性平稳策略！）</li>
+                <li><strong>最优策略存在性定理</strong>：在有限状态、有限动作的折扣 MDP 中，<strong>必然存在至少一个确定性平稳最优策略 $\pi^*$</strong>（同时在所有状态上达到最大可能值 $V^*(s)$）。注意：最优值函数 $V^*, Q^*$ 是<strong>唯一</strong>的，但达到最优的策略 $\pi^*$ 可能有多个并列。</li>
+              </ul>
+            </div>
+
+            <!-- ==================== PART 3 ==================== -->
+            <div class="part-label">PART 3 · BELLMAN 方程与 $\gamma$-压缩性证明</div>
+            <h2>13.3 状态值 $V^\pi$、动作值 $Q^\pi$、Bellman 方程与 $\gamma$-压缩定理 <span class="src">RL-P2 P17–27</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：Bellman 方程就是一句极朴素的“切一刀递推”</div>
+              <p>假设你固定了一套打法 $\pi$。问：“站在当前状态 $s$，按这套打法一直玩到天荒地老，平均一共能赚多少折现总分？”——这个数字就叫<strong>状态值函数 $V^\pi(s)$</strong>；如果规定“这一步我先强行按一次动作 $a$，后面再恢复按 $\pi$ 打”，平均能赚的总分就叫<strong>动作值函数 $Q^\pi(s,a)$</strong>。</p>
+              <p>怎么把无限步总分算出来？<strong>把“今天这一步”和“明天以后的所有步”一刀切开</strong>！今天立刻赚 $r(s,a)$，明天跳到新状态 $s'$ 后，从 $s'$ 开始以后能赚的总分其实就是 $V^\pi(s')$（打个 $\gamma$ 折）！所以：</p>
+              $$\text{现在总价值} = \text{今天立刻赚到的} + \gamma \times \text{明天各去处的期望未来价值}!$$
+              <p>这就是名垂青史的 <strong>Bellman 方程</strong>！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec13b/p013.png" alt="Q函数 Bellman 一致性方程的逐行数学证明" loading="lazy">
+              <figcaption><strong>图 9：Bellman 一致性方程（Equation 1）的 6 行严谨推导——每一步只用到拆分求和、全期望与马尔可夫性质！</strong> <span class="src">RL-P2 P13</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 推导逐行精讲（图 9：零跳跃看懂 $Q^\pi(s,a)$ 的递推证明）</div>
+              <ol>
+                <li><strong>第 1–2 行（把 $t=0$ 单独拆出来）</strong>：从 $Q^\pi(s,a) = \E[\sum_{t=0}^\infty \gamma^t r(s_t, a_t) \mid s_0=s, a_0=a]$ 出发，把第 0 步的确定即时奖励 $r(s,a)$ 提到期望外面，剩下从 $t=1$ 开始的无限和。</li>
+                <li><strong>第 3 行（提一个 $\gamma$ + 按下一状态 $s_1=s'$ 做全期望展开，见蓝字！）</strong>：因为 $t \ge 1$ 每一项都有因子 $\gamma$，提出公因子 $\gamma$ 后，把 $s_1$ 的所有可能去处 $s'\in S$ 按转移概率 $P(s'\mid s,a)$ 加权求平均。</li>
+                <li><strong>第 4 行（核心一步：利用紫色标注的 <code>Markov assumption</code>！）</strong>：既然已经知道了第 1 步落在了 $s_1 = s'$，那么第 1 步及以后发生的一切跟第 0 步曾经在 $(s_0=s, a_0=a)$ 毫无关系！直接把条件里的 $s_0=s, a_0=a$ 抹掉，只留 $s_1 = s'$！</li>
+                <li><strong>第 5–6 行（时间下标平移 $t-1 \to t$，见紫色标注 <code>i.e., V^\pi(s')</code>）</strong>：因为策略平稳、环境转移规则不随时间变，从 $t=1$ 的 $s'$ 出发的未来折扣期望回报，和从 $t=0$ 的 $s'$ 出发完全一样，恰好就是 $V^\pi(s')$！于是证毕：
+                  $$Q^\pi(s,a) = r(s,a) + \gamma \sum_{s'\in S} P(s'\mid s,a) V^\pi(s').$$</li>
+              </ol>
+            </div>
+
+            <div class="box prin">
+              <div class="box-h"><span class="tag">核心矩阵形式</span><span>Bellman 一致性方程（策略评估）vs Bellman 最优性方程</span><span class="src">RL-P2 P17–23</span></div>
+              <p><strong>① Bellman 一致性方程（评估给定策略 $\pi$）</strong>：写成向量矩阵形式极为简洁——令 $V^\pi, R^\pi \in \R^{|S|}$，$P^\pi \in \R^{|S|\times|S|}$ 的第 $(s, s')$ 项为 $P^\pi(s'\mid s)$，则：</p>
+              $$V^\pi = R^\pi + \gamma P^\pi V^\pi \;\Longleftrightarrow\; (I - \gamma P^\pi)V^\pi = R^\pi \;\Longleftrightarrow\; V^\pi = (I - \gamma P^\pi)^{-1} R^\pi.$$
+              <p>因为 $\gamma \in [0, 1)$ 且概率矩阵 $P^\pi$ 的谱半径为 $1$，矩阵 $I - \gamma P^\pi$ <strong>恒可逆</strong>！直接解这个线性方程组的复杂度为 $O(|S|^3)$。</p>
+              <p><strong>② Bellman 最优性方程与算子 $\mathcal{T}$</strong>：把“按策略 $\pi$ 挑动作”换成“每个状态都挑未来总分最高的最优动作 $\max_{a\in A}$”，定义 <strong>Bellman 最优算子 $\mathcal{T}: \R^{|S|}\to\R^{|S|}$</strong>：</p>
+              $$(\mathcal{T}V)(s) := \max_{a\in A}\!\left[r(s,a) + \gamma \sum_{s'\in S} P(s'\mid s,a) V(s')\right].$$
+              <p>最优值函数 $V^*$ 是算子 $\mathcal{T}$ 的<strong>唯一不动点</strong>，即满足 $\mathcal{T}V^* = V^*$！为什么唯一且一定能迭代收敛？请看图 10 的 5 行绝妙证明！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec13b/p023.png" alt="Bellman 最优算子在无穷范数下的 gamma 压缩性完整证明" loading="lazy">
+              <figcaption><strong>图 10：Bellman 最优算子 $\mathcal{T}$ 在 $\ell_\infty$ 范数下的 $\gamma$-压缩性完整证明（期末高危证明题！）</strong> <span class="src">RL-P2 P23</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 证明逐行精讲（图 10：吃透每一步不等号，考场直接默写拿满分！）</div>
+              <p>我们要证明：对任意两个值函数向量 $V', V \in \R^{|S|}$，套一次 Bellman 最优算子 $\mathcal{T}$ 后，它们的最大差距至少缩小到原来的 $\gamma$ 倍，即 $\|\mathcal{T}V' - \mathcal{T}V\|_\infty \le \gamma \|V' - V\|_\infty$（其中无穷范数 $\|u\|_\infty := \max_{s\in S}|u(s)|$ 表示所有状态里最大的绝对差）：</p>
+              <ol>
+                <li><strong>第 1–2 行（展开定义）</strong>：任取一个状态 $s \in S$，把 $(\mathcal{T}V')(s)$ 和 $(\mathcal{T}V)(s)$ 的 $\max$ 表达式原样写出。</li>
+                <li><strong>第 3 行（关键放缩技巧：$|\max_a f(a) - \max_{a'} g(a')| \le \max_a |f(a) - g(a)|$）</strong>：直觉极好懂——两班各自最高分之差，绝对不会超过“按同编号学生一一比对出来的最大分差”！套完这个不等式后，同一个动作 $a$ 对应的即时奖励 $r(s,a)$ 和 $-r(s,a)$ 瞬间<strong>正负抵消</strong>！</li>
+                <li><strong>第 4 行（三角不等式 + 概率非负）</strong>：把绝对值移进求和号里面，利用 $P(s'\mid s,a) \ge 0$ 得：
+                  $$\le \max_{a\in A} \gamma \sum_{s'\in S} P(s'\mid s,a)\bigl|V'(s') - V(s')\bigr|.$$</li>
+                <li><strong>第 5 行（用最大差 $\|V' - V\|_\infty$ 替换每一项 $|V'(s') - V(s')|$）</strong>：因为对所有 $s'$ 都有 $|V'(s') - V(s')| \le \|V' - V\|_\infty$，把它提到 $\max$ 和求和外面，剩下的 $\sum_{s'} P(s'\mid s,a) \equiv 1$（概率之和恒等于 $1$！），于是直接得到：
+                  $$\bigl|(\mathcal{T}V')(s) - (\mathcal{T}V)(s)\bigr| \le \gamma \|V' - V\|_\infty.$$
+                  既然对<strong>每一个状态 $s$</strong>都成立，两边对 $s$ 取最大值即证得 <strong>$\|\mathcal{T}V' - \mathcal{T}V\|_\infty \le \gamma \|V' - V\|_\infty$</strong>！</li>
+              </ol>
+              <p><strong>直接推论（值迭代线性收敛！）</strong>：从任意 $V_0$ 出发不断令 $V_{k+1} = \mathcal{T}V_k$，因为 $\mathcal{T}V^* = V^*$，反复套用压缩性立刻得：
+                $$\|V_k - V^*\|_\infty = \|\mathcal{T}V_{k-1} - \mathcal{T}V^*\|_\infty \le \gamma \|V_{k-1} - V^*\|_\infty \le \dots \le \gamma^k \|V_0 - V^*\|_\infty \xrightarrow{k\to\infty} 0!$$</p>
+            </div>
+
+            <!-- ==================== PART 4 ==================== -->
+            <div class="part-label">PART 4 · LEC14 全套重磅手算板书：机器维修 MDP 零省略推演</div>
+            <h2>13.4 机器维修例题（$\gamma = 0.9$）：策略评估、最优方程、VI 与 PI 完整对比 <span class="src">Lec14 P21–35</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：工厂老板的每周抉择——“机器有点磨损了，到底继续硬开还是花钱大修？”</div>
+              <p>下面这 6 张高清手写板书（图 11–16），是老师在 Lec14 花整整一节课亲手演算的<strong>最核心期末潜在大题模板</strong>！故事非常接地气：工厂有一台机器，每周处于 3 种状态之一：$G$（Good，状态极佳）、$W$（Worn，轻微磨损）、$B$（Broken，彻底报废）。每周老板有两个动作可选：</p>
+              <ul>
+                <li><strong>继续开（<code>run</code>）</strong>：处于 $G$ 时本周赚 $8$ 万，但有 $1/3$ 概率下周退化到 $W$（$2/3$ 留在 $G$）；处于 $W$ 时本周赚 $4$ 万，有 $1/3$ 概率下周坏成 $B$（$2/3$ 留在 $W$）；处于 $B$ 时赚 $0$ 万且一直卡死在 $B$；</li>
+                <li><strong>送去大修（<code>repair</code>）</strong>：不管机器现在是 $G, W$ 还是 $B$，本周一律花掉 $10$ 万维修费（收益 $-10$），但保证下周 100% 满血复活回到 $G$！</li>
+              </ul>
+              <p>折扣因子 $\gamma = 0.9$。我们跟着老师的 6 页板书，把<strong>策略评估（精确解 &amp; 迭代法）、Bellman 最优方程猜解、值迭代（VI）和策略迭代（PI）</strong>全部亲手算透！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec14/p021.png" alt="机器维修 MDP 状态转移图、转移矩阵与奖励表课堂板书" loading="lazy">
+              <figcaption><strong>图 11：Lec14 板书 1——机器维修 MDP 完整设定：$S=\{G, W, B\},\; A=\{\text{Run}, \text{Repair}\},\; \gamma=0.9$</strong> <span class="src">Lec14 P21</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 11：把文字故事翻译成转移矩阵）</div>
+              <ol>
+                <li><strong>看左上角红笔</strong>：老师写出状态集 $S = \{G, W, B\}$ 与动作集 $A = \{\text{Run}, \text{Repair}\}$。实线蓝色箭头表示 <code>run</code>，虚线红色箭头表示 <code>repair</code>（全指向 $G$，概率均为 $1$）。</li>
+                <li><strong>看右上角两个 $3\times 3$ 转移矩阵</strong>：
+                  <ul>
+                    <li>印刷体 $P^{\pi_1}$ 是策略 $\pi_1 =$“永不维修（全选 Run）”的转移矩阵：第 1 行 $(2/3, 1/3, 0)$，第 2 行 $(0, 2/3, 1/3)$，第 3 行 $(0, 0, 1)$，对应奖励向量 $r^{\pi_1} = (8, 4, 0)$；</li>
+                    <li>红笔手写的 $P^{\pi_2} = \begin{pmatrix}1 &amp; 0 &amp; 0\\ 1 &amp; 0 &amp; 0\\ 1 &amp; 0 &amp; 0\end{pmatrix}$ 是策略 $\pi_2 =$“全选 Repair”的转移矩阵（无论在哪个状态，100% 跳回第 1 列 $G$！）。</li>
+                  </ul>
+                </li>
+                <li><strong>核对每一行概率之和</strong>：任何合法 MDP 转移矩阵的每一行加起来都必须严格等于 $1$！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec14/p022.png" alt="策略评估方法一：精确解线性方程组算出永不维修值函数 (27.5, 10, 0) 板书" loading="lazy">
+              <figcaption><strong>图 12：Lec14 板书 2（策略评估方法一：精确方程法）——手算“永不维修”策略得 $V = (27.5,\; 10,\; 0)$</strong> <span class="src">Lec14 P22</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 12：三元一次方程手算演练）</div>
+              <p><strong>看左侧红笔</strong>：老师先解释为什么不能靠穷举所有轨迹算期望（比如 $G\to W\to B$ 概率 $\frac{1}{9}$，$G\to G\to W\to B$ 概率 $\frac{2}{27}$……轨迹有无穷多条！）。所以用 Bellman 方程列三元一次方程组，30 秒搞定（见右侧红笔）：</p>
+              <ol>
+                <li><strong>先从最简单的第 3 行 $V_B$ 倒着解</strong>：
+                  $$V_B = 0 + 0.9 V_B \;\Longrightarrow\; 0.1 V_B = 0 \;\Longrightarrow\; \mathbf{V_B = 0}.$$</li>
+                <li><strong>代入第 2 行解 $V_W$</strong>：注意 $0.9 \times \frac{2}{3} = 0.6$，$0.9 \times \frac{1}{3} = 0.3$！
+                  $$V_W = 4 + 0.9\left(\frac{2}{3}V_W + \frac{1}{3}V_B\right) = 4 + 0.6 V_W + 0 \;\Longrightarrow\; 0.4 V_W = 4 \;\Longrightarrow\; \mathbf{V_W = 10}.$$</li>
+                <li><strong>代入第 1 行解 $V_G$</strong>：
+                  $$V(G) = 8 + 0.9\left(\frac{2}{3}V_G + \frac{1}{3}V_W\right) = 8 + 0.6 V_G + 0.3\times 10 = 11 + 0.6 V_G \;\Longrightarrow\; 0.4 V_G = 11 \;\Longrightarrow\; \mathbf{V_G = 27.5}!$$</li>
+                <li><strong>顺手算右上角表格里的 $Q^\pi(s, \text{repair})$</strong>：如果在当前状态下改选一次 <code>repair</code>（以后继续按“永不维修”走），能赚多少钱？
+                  $$Q^\pi(s, \text{repair}) = -10 + 0.9 \cdot V^\pi(G) = -10 + 0.9 \times 27.5 = -10 + 24.75 = \mathbf{14.75}!$$
+                  一看表格立刻发现：在 $W$ 状态（$10 &lt; 14.75$）和 $B$ 状态（$0 &lt; 14.75$），改选维修都比傻傻继续开赚得多！说明“永不维修”不是最优策略！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec14/p023.png" alt="策略评估方法二：迭代策略评估手算 V1 与 V2 板书" loading="lazy">
+              <figcaption><strong>图 13：Lec14 板书 3（策略评估方法二：迭代法）——当状态数太大解不动逆矩阵时，用 $V_{k+1} = r^\pi + \gamma P^\pi V_k$ 逐步逼近</strong> <span class="src">Lec14 P23</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 13：迭代策略评估前两步手算）</div>
+              <p>当 $|S|$ 很大时，求矩阵逆 $(I - \gamma P^\pi)^{-1}$ 需要 $O(|S|^3)$ 太慢了，改用迭代法每次只需 $O(|S|^2)$。从全零 $V_0 = (0, 0, 0)$ 开始，跟着底部红笔手算两轮：</p>
+              <ol>
+                <li><strong>第 1 轮（$k=1$）</strong>：$V_1 = r^\pi + 0.9 P^\pi \cdot 0 = r^\pi = \mathbf{(8,\; 4,\; 0)}$（看红笔第一行 <code>V1 = r = (8, 4, 0)</code>）。</li>
+                <li><strong>第 2 轮（$k=2$）</strong>：把 $V_1 = (8, 4, 0)$ 代进右端：
+                  <ul>
+                    <li>$V_2(G) = 8 + 0.9\left(\frac{2}{3}\cdot 8 + \frac{1}{3}\cdot 4\right) = 8 + 0.6\cdot 8 + 0.3\cdot 4 = 8 + 4.8 + 1.2 = \mathbf{14}$；</li>
+                    <li>$V_2(W) = 4 + 0.9\left(\frac{2}{3}\cdot 4 + \frac{1}{3}\cdot 0\right) = 4 + 2.4 = \mathbf{6.4}$；</li>
+                    <li>$V_2(B) = 0 + 0 = \mathbf{0}$。</li>
+                  </ul>
+                </li>
+                <li>对照右侧打印表格：$k=20$ 时 $V_{20} = (27.50, 10.00, 0)$ 已经以 $\gamma$-指数速率精准逼近精确解 $(27.5, 10, 0)$！</li>
+              </ol>
+            </div>
+
+            <div class="supp-note">
+              <strong>📌 范围提示（Lec14 P26）：</strong>原课件中 <code>P26 Bellman Optimality Equation (Supplement)</code> 标题标注了 <code>(Supplement)</code>（单独的理论推导补充页，期末不考该页推导），但紧接其后的机器维修例题（P21–23 策略评估、P27 最优值方程、P32 值迭代 VI、P35 策略迭代 PI）均为期中后核心重点，务必掌握！
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec14/p027.png" alt="机器维修 Bellman 最优性方程猜解与验算板书" loading="lazy">
+              <figcaption><strong>图 14：Lec14 板书 4——Bellman 最优性方程（3 个带 $\max$ 的非线性方程）的“猜分支 → 解方程 → 验算”全过程</strong> <span class="src">Lec14 P27</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 14：直接解出全局最优值 $V^* = (44.30,\; 32.41,\; 29.87)$！）</div>
+              <p>框里列出了 3 个状态的 Bellman 最优性方程，每行都是在 <code>run</code> 和 <code>repair</code> 两个分支里取 $\max$。因为含 $\max$ 不是线性方程，老师在框内打了<strong>三个红勾</strong>（猜最优策略是：<strong>$G$ 选 Run、$W$ 选 Run、$B$ 选 Repair</strong>，即“坏了再修”），并在下方和右侧红笔亲手解出了它的精确分数解：</p>
+              <ol>
+                <li><strong>列方程（底部红笔 <code>Guess:</code>，记 $V_1=V^*(G),\; V_2=V^*(W),\; V_3=V^*(B)$）</strong>：
+                  $$V_1 = 8 + 0.6 V_1 + 0.3 V_2 \;\Longrightarrow\; 0.4 V_1 = 0.3 V_2 + 8,$$
+                  $$V_2 = 4 + 0.6 V_2 + 0.3 V_3 \;\Longrightarrow\; 0.4 V_2 = 0.3 V_3 + 4,$$
+                  $$V_3 = -10 + 0.9 V_1 \qquad (\text{注意板书左下角末笔误写 } V_3\text{，右边已正确写成 } 0.9 V_1 - 10!).$$</li>
+                <li><strong>消元代入（看右侧红笔逐步化简）</strong>：
+                  <ul>
+                    <li>把 $V_3 = 0.9 V_1 - 10$ 代入第 2 式：$0.4 V_2 = 0.3(0.9 V_1 - 10) + 4 = 0.27 V_1 + 1 \implies V_2 = \frac{0.27 V_1 + 1}{0.4} = \frac{27}{40}V_1 + \frac{5}{2}$；</li>
+                    <li>再把 $V_2$ 代入第 1 式：$0.4 V_1 = 0.3\left(\frac{0.27 V_1 + 1}{0.4}\right) + 8$，两边同乘 $0.4$ 得 $0.16 V_1 = 0.081 V_1 + 0.3 + 3.2 = 0.081 V_1 + 3.5$；</li>
+                    <li>移项得 <strong>$0.079 V_1 = 3.5$</strong>（见右侧红笔！），解得精确最优值：
+                      $$V^*(G) = \frac{3500}{79} \approx \mathbf{44.30}, \qquad V^*(W) = \frac{2560}{79} \approx \mathbf{32.41}, \qquad V^*(B) = \frac{2360}{79} \approx \mathbf{29.87}!$$</li>
+                  </ul>
+                </li>
+                <li><strong>最关键的最后一步（看右侧红笔双下划线 <code>then verify!</code>）</strong>：解完以后必须代回原方程的三个 $\max$ 里验证！此时维修分支的值为 $-10 + 0.9 \times 44.30 = \mathbf{29.87}$：
+                  <ul>
+                    <li>在 $G$：Run 得 $44.30 &gt; 29.87$（赢！符合猜想）；</li>
+                    <li>在 $W$：Run 得 $32.41 &gt; 29.87$（赢！符合猜想）；</li>
+                    <li>在 $B$：Run 得 $0 + 0.9\times 29.87 = 26.89 &lt; 29.87$（Repair 赢！符合猜想）。</li>
+                  </ul>
+                  全部验证通过，由不动点唯一性，<code>[Run, Run, Repair]</code> 就是<strong>全局唯一最优策略</strong>！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec14/p032.png" alt="值迭代 VI 从 V0=0 出发逐轮手算板书与 78 轮收敛表" loading="lazy">
+              <figcaption><strong>图 15：Lec14 板书 5（值迭代 VI）——无须猜策略、每步只套一次 $\max$ 算子，但需 78 轮才收敛到 0.01 精度</strong> <span class="src">Lec14 P32</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 15：值迭代 VI 手算 $V_1, V_2$ 与 $\gamma=0.90$ 收敛比）</div>
+              <ol>
+                <li><strong>第 1 步（红笔第 1 行）</strong>：从 $V_0 = (0,0,0)$ 出发，未来价值全是 $0$，所以 $V_1(s) = \max_a r(s,a)$：
+                  <ul>
+                    <li>$G$: $\max\{8, -10\} = \mathbf{8}$；$W$: $\max\{4, -10\} = \mathbf{4}$；$B$: $\max\{0, -10\} = \mathbf{0}$；即 $V_1 = (8, 4, 0)$。</li>
+                  </ul>
+                </li>
+                <li><strong>第 2 步（红笔第 2–3 行与表格中三个红圈 <code>14, 6.4, 0</code>）</strong>：把 $V_1 = (8, 4, 0)$ 代入 $\max\{\text{Run}, \text{Repair}\}$（注意此时 Repair 分支是 $-10 + 0.9\times 8 = -2.8$）：
+                  <ul>
+                    <li>$V_2(G) = \max\bigl\{8 + 0.9(\frac{2}{3}\cdot 8 + \frac{1}{3}\cdot 4),\; -10 + 0.9\cdot 8\bigr\} = \max\{14,\; -2.8\} = \mathbf{14}$；</li>
+                    <li>$V_2(W) = \max\bigl\{4 + 0.9(\frac{2}{3}\cdot 4 + \frac{1}{3}\cdot 0),\; -2.8\bigr\} = \max\{6.4,\; -2.8\} = \mathbf{6.4}$；</li>
+                    <li>$V_2(B) = \max\{0 + 0.9\cdot 0,\; -2.8\} = \max\{0,\; -2.8\} = \mathbf{0}$。</li>
+                  </ul>
+                </li>
+                <li><strong>看表格最右一列 <code>ratio</code></strong>：误差缩小比 $\|V_k - V^*\|_\infty / \|V_{k-1} - V^*\|_\infty$ 最终死死稳定在 <strong>$0.90$</strong>——完美印证了图 10 的 $\gamma$-压缩定理！缺点是渐近收敛较慢，一共跑了 <strong>78 轮</strong>才把误差压到 $0.01$ 以内。</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec14/p035.png" alt="策略迭代 PI 仅用 2 次策略改进精准收敛到全局最优策略的板书" loading="lazy">
+              <figcaption><strong>图 16：Lec14 板书 6（策略迭代 PI）——对比 VI 的 78 轮，PI 仅用 2 次策略跳变就 0 误差精准锁定最优策略！（命中期末选择 #10）</strong> <span class="src">Lec14 P35</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 16：策略迭代 PI 三轮完整演化表！）</div>
+              <p>策略迭代（Policy Iteration）每轮做两件事：① <strong>策略评估</strong>（精确解出当前策略的值函数 $V^{\pi_k}$）；② <strong>贪心策略改进</strong>（对比两个红圈列 $Q^{\pi_k}(\cdot, \text{run})$ 与 $Q^{\pi_k}(\cdot, \text{repair})$，每个状态挑更大的动作）。盯紧图 16 表格的三行：</p>
+              <ol>
+                <li><strong>第 0 轮（$\pi_0 =$ 永不维修 <code>[Run, Run, Run]</code>）</strong>：评估结果我们在图 12 算过了（老师左下角写 <code>done before</code>），$V^{\pi_0} = (27.5, 10, 0)$。此时维修值 $Q^{\pi_0}(\cdot, \text{repair}) = -10 + 0.9\times 27.5 = 14.75$（顶上红字 <code>24.75</code> 是 $0.9\times 27.5$）。比大小：$W$（$10 &lt; 14.75$）和 $B$（$0 &lt; 14.75$）都改为 <code>repair</code>！</li>
+                <li><strong>第 1 轮（$\pi_1 =$ 磨损即修 <code>[Run, Repair, Repair]</code>，见底部完整红笔方程！）</strong>：
+                  $$V(G) = 8 + 0.9\left(\frac{2}{3}V(G) + \frac{1}{3}V(W)\right) \;\Longrightarrow\; 0.4 V(G) = 8 + 0.3 V(W),$$
+                  $$V(W) = -10 + 0.9 V(G), \qquad V(B) = -10 + 0.9 V(G).$$
+                  把 $V(W) = -10 + 0.9 V(G)$ 代入第 1 式（注意老师右下角手写时笔误把 $V(G)$ 顺手写成了 $V(W)$，正确变量是 $V(G)$）：
+                  $$0.4 V(G) = 8 + 0.3(-10 + 0.9 V(G)) = 8 - 3 + 0.27 V(G) \;\Longrightarrow\; 0.13 V(G) = 5 \;\Longrightarrow\; V(G) = \frac{500}{13} \approx \mathbf{38.46}!$$
+                  代回立刻得 $V(W) = V(B) = -10 + 0.9\times 38.46 = \mathbf{24.62}$（表格第 2 行打了三个红勾验证！）。<br>
+                  <strong>戏剧性的反转发生了（策略改进）！</strong>拿着 $V^{\pi_1}=(38.46, 24.62, 24.62)$ 重新算 $W$ 选 <code>run</code> 的分数：
+                  $$Q^{\pi_1}(W, \text{run}) = 4 + 0.9\left(\frac{2}{3}\cdot 24.62 + \frac{1}{3}\cdot 24.62\right) = 4 + 0.9\times 24.62 = \mathbf{26.15} &gt; 24.62!$$
+                  于是 $W$ 又从 <code>repair</code> <strong>变回了 <code>run</code></strong>（见红勾 <code>W → run</code>），而 $B$ 选 <code>run</code> 只有 $22.15 &lt; 24.62$ 继续保持 <code>repair</code>！</li>
+                <li><strong>第 2 轮（$\pi_2 =$ 坏了再修 <code>[Run, Run, Repair]</code>）</strong>：评估结果正是图 14 算出的 $(44.30, 32.41, 29.87)$，再做改进没有任何状态需要换动作（<code>none: stop</code>），误差精确降为 <strong>$0$</strong>！</li>
+              </ol>
+              <p><strong>直击期末选择题 #10（选 C！）</strong>：因为策略改进定理保证每一步新策略的值函数单调不减，且有限状态 MDP 的确定性平稳策略总数 $|A|^{|S|}$ 是有限的，所以 <strong>PI 必然在有限次迭代内精确收敛到最优策略</strong>！（对比：VI 单步只要 $O(|S|^2|A|)$ 不解线性方程组，但一般需要无限轮渐近收敛。）</p>
+            </div>
+
+            <div class="widget" data-widget="mdp-lab">
+              <div class="widget-h"><span class="badge">交互演示</span><span>Lec14 机器维修 MDP：值迭代 (VI) 与策略迭代 (PI) 逐步推演台</span></div>
+              <div class="widget-b">
+                <p class="widget-note">亲手把图 11–16 的机器维修例题跑一遍！切换到「策略迭代 (PI)」，按 3 次「执行 1 步迭代」亲眼见证 $W$ 先变 <code>Repair</code> 再变回 <code>Run</code> 并精准收敛到 $(44.30, 32.41, 29.87)$；再切回「值迭代 (VI)」对照图 15 核验每一步数值！</p>
+                <div class="ctrl">
+                  <div class="seg" id="mdpModeSeg">
+                    <button type="button" class="active" data-mode="vi">值迭代 (VI)</button>
+                    <button type="button" data-mode="pi">策略迭代 (PI)</button>
+                  </div>
+                  <label>折扣 $\gamma$: <strong id="mdpGammaVal">0.90</strong> <input id="mdpGamma" type="range" min="0.50" max="0.95" step="0.05" value="0.90"></label>
+                  <button class="btn primary" id="mdpStepBtn" type="button">执行 1 步迭代</button>
+                  <button class="btn" id="mdpResetBtn" type="button">重置 $V_0=0$</button>
+                </div>
+                <div class="stats" id="mdpStats"></div>
+                <div class="out" id="mdpOut"></div>
+              </div>
+            </div>
+
+            <div class="box def">
+              <div class="box-h"><span class="tag">进阶理论补充</span><span>线性规划（LP）视角下的 MDP 精确求解</span><span class="src">RL-P2 P34–37</span></div>
+              <p>除了 VI 和 PI，有限状态 MDP 还能严格等价地写成一个<strong>线性规划（Linear Program）</strong>问题：原问题是最小化 $\sum_s \mu(s) V(s)$ 满足所有 Bellman 不等式 $V(s) \ge r(s,a) + \gamma\sum_{s'} P(s'\mid s,a)V(s')$；其<strong>对偶问题</strong>的最优变量 $\lambda^*(s,a)$ 具有极优美的物理含义——恰好就是最优策略下的<strong>折扣状态-动作访问占有测度（Occupancy Measure）</strong>！</p>
+            </div>
+
+            <div class="supp-block" data-title="MDP 理论证明补充：最优策略存在性证明 &amp; 策略改进定理证明" data-src="原课件 RL-P2 P41–44 (Supplementary Material)">
+              <p>原课件 <code>Lec13-FA26-RL-Part2</code> 最后 4 页（<strong>P41–44 <code>Supplementary Material</code></strong>）给出了两项纯数学证明，<strong>期末不会考察证明过程</strong>（仅需记住“确定性平稳最优策略存在”与“策略改进保证单调不减”两条结论）：</p>
+              <ul>
+                <li><strong>P42–43 <code>Existence of the Optimal Policy (Proof)</code></strong>：构造“平移策略（offset policy）”利用马尔可夫性证明在有限 MDP 中总存在确定性平稳最优策略 $\pi^*(s) = \argmax_{a\in A} Q^*(s,a)$；</li>
+                <li><strong>P44 <code>Policy Improvement Theorem (Proof)</code></strong>：若确定性策略 $\pi'$ 满足 $Q^\pi(s, \pi'(s)) \ge V^\pi(s)\;(\forall s)$，通过反复展开 Bellman 算子 $\mathcal{T}^{\pi'}$ 证明 $V^{\pi'}(s) \ge V^\pi(s)\;(\forall s)$。</li>
+              </ul>
+            </div>
+
+            <!-- ==================== PART 5 ==================== -->
+            <div class="part-label">PART 5 · 迈向深度强化学习：模仿学习与策略梯度 REINFORCE</div>
+            <h2>13.5 行为克隆（Behavioral Cloning）与 REINFORCE 策略梯度 <span class="src">RL-P1 P9–18</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：不知道转移矩阵 $P$、状态又有几十亿个怎么办？——直接拿神经网络当策略！</div>
+              <p>现实世界里（比如自动驾驶或大模型回答问题），你既不可能写出环境转移矩阵 $P$，状态数也远超宇宙原子数，图 12–16 的表格动态规划彻底行不通了。怎么办？两大现代出路：① 如果手里有很多老司机的录像，就直接用监督学习“照猫画虎”（<strong>模仿学习 / 行为克隆</strong>）；② 如果没有老师示范、只有最终胜负得分，就让神经网络直接输出每个动作的概率 $\pi(a\mid s;\theta)$，玩完一局后，<strong>凡是赚了高分的动作就调高它的概率、凡是亏了分的动作就压低它的概率</strong>——这就是大名鼎鼎的 <strong>策略梯度（Policy Gradient / REINFORCE）</strong>！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec13a/p011.png" alt="模仿学习 Behavioral Cloning 自动驾驶端到端监督拟合图" loading="lazy">
+              <figcaption><strong>图 17：模仿学习（Behavioral Cloning）——收集人类专家的 $(o_t, a_t)$ 轨迹，直接变成监督学习问题</strong> <span class="src">RL-P1 P11</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 17）：</strong>在自动驾驶里，把人类司机开车时摄像头拍到的画面 $o_t$ 当作输入 $x$、方向盘转角 $a_t$ 当作标签 $y$，用神经网络直接最小化预测误差就能学会开车（大语言模型里的 <strong>SFT 监督微调</strong> 本质上也是文本世界的行为克隆！）。它的局限在于：一旦车辆稍微偏离人类开过的路线（分布偏移 / 级联误差），AI 没见过这种画面就可能越开越歪，因此往往需要后续用强化学习继续打磨。
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec13a/p015.png" alt="策略梯度定理非严谨与严谨表述原图" loading="lazy">
+              <figcaption><strong>图 18：策略梯度定理（Policy Gradient Theorem）——如何对“依赖策略分布的期望回报”求导？</strong> <span class="src">RL-P1 P15</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 18）：</strong>目标函数 $J(\theta) = \E_{S}[V_\pi(S)]$ 想用梯度上升 $\theta \leftarrow \theta + \beta \nabla_\theta J(\theta)$ 优化参数 $\theta$，但难题在于：状态分布 $d(s)$ 本身也依赖 $\theta$，而且环境转移规则 $P$ 未知！<strong>策略梯度定理</strong>神奇地绕开了未知的转移概率 $P$，给出极其优美的公式：
+              $$\nabla_\theta J(\theta) = \E_{S}\!\left[\E_{A\sim \pi(\cdot\mid S;\theta)}\!\left[\underbrace{\nabla_\theta \ln \pi(A\mid S;\theta)}_{\text{增大动作 } A \text{ 概率的方向}} \cdot \underbrace{Q_\pi(S, A)}_{\text{动作 } A \text{ 最终值多少分}}\right]\right].$$
+              （核心用到了对数求导技巧：$\nabla_\theta \pi = \pi \cdot \nabla_\theta \ln \pi$，把求导塞回期望里！）
+            </div>
+
+            <div class="supp-block" data-title="策略梯度定理严格数学证明（老师红笔手写明确标注：期末不考察！）" data-src="原课件 Lec14 P11 (期末不考察)">
+              <p>在 <code>Lec14-FA26-RL-Part3 Annotated.pdf</code> 的 <strong>P11（Proof）</strong>空白页上，张老师专门用<strong>醒目红笔手写了一行字：<code>（期末不考察）.</code></strong>！因此策略梯度定理的完整展开证明过程<strong>绝不会在期末考场出现</strong>，只需理解上面公式的含义、掌握下方蒙特卡洛估计与 REINFORCE 算法思路即可！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec13a/p017.png" alt="策略梯度的蒙特卡洛随机梯度无偏估计原图" loading="lazy">
+              <figcaption><strong>图 19：蒙特卡洛随机梯度估计——单次采样动作 $a\sim\pi(\cdot\mid s;\theta)$ 构造无偏梯度估计 $g(s,a;\theta)$</strong> <span class="src">RL-P1 P17</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 19）：</strong>定理 7.1 里有两层期望，没法把所有状态和动作全穷举一遍算精确期望。怎么办？就像 SGD 用单条样本代替全量数据集梯度一样，我们在环境里按最新策略随机采出一个动作 $a \sim \pi(\cdot\mid s;\theta)$，算出随机梯度 $g(s,a;\theta) = Q_\pi(s,a)\cdot \nabla_\theta \ln \pi(a\mid s;\theta)$——它在数学上正是真实策略梯度 $\nabla_\theta J(\theta)$ 的<strong>无偏估计</strong>！
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec13a/p018.png" alt="REINFORCE 蒙特卡洛策略梯度完整四步算法流程" loading="lazy">
+              <figcaption><strong>图 20：REINFORCE 完整算法四步走——打完一局采样轨迹 → 算每步折扣回报 $u_t$ → 累加梯度上升！</strong> <span class="src">RL-P1 P18</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 20）：</strong>图 19 里还有一个未知数 $Q_\pi(s,a)$（真实期望总回报）。<strong>REINFORCE（蒙特卡洛策略梯度）</strong>的解决方法简单粗暴却有效：<strong>直接拿当前策略从头到尾完整玩一局游戏</strong>，记下整条轨迹 $(s_1, a_1, r_1, \dots, s_n, a_n, r_n)$，然后从后往前算出每一步实际拿到的<strong>折扣回报（Return）</strong> $u_t = \sum_{k=t}^n \gamma^{k-t} r_k$，直接用 $u_t$ 代替 $Q_\pi(s_t, a_t)$ 做随机梯度上升：
+              $$\theta \leftarrow \theta + \beta \sum_{t=1}^n u_t \, \nabla_\theta \ln \pi(a_t \mid s_t; \theta).$$
+              <strong>直觉总结</strong>：如果这一步之后最终赢了大高分（$u_t &gt; 0$），就顺着 $\nabla_\theta \ln \pi$ 方向更新，把当时选的动作 $a_t$ 概率调高；如果最终惨败扣分（$u_t &lt; 0$），就反向更新压低它的概率！（小缺点：整局随机回报 $u_t$ 方差较大，后续演进出减基线 Baseline 和 Actor-Critic 进一步降方差。）
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">零基础自测 1：在一个有 4 个状态、3 个动作的有限 MDP 中，确定性平稳策略一共有多少种？策略迭代（PI）最多需要多少轮策略改进就一定能找到最优策略？<span class="src">期末选择 #9, #10</span></div>
+              <div class="a"><div class="a-body">
+                <p>确定性平稳策略总数为 <strong>$|A|^{|S|} = 3^4 = 81$ 种</strong>！由于 PI 每次策略改进都会让值函数严格变好（不会回到之前走过的旧策略），因此最多只需有限步（理论上不超过 81 步，实践中像机器维修例题那样往往仅需 2–3 步！）就必然精确收敛到全局最优策略。</p>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">零基础自测 2：在图 16 机器维修例题的策略迭代（PI）中，第 0 轮后状态 $W$ 改成了 <code>Repair</code>，为什么第 1 轮结束后 $W$ 又神奇地改回了 <code>Run</code>？<span class="src">Lec14 P35</span></div>
+              <div class="a"><div class="a-body">
+                <p>因为第 0 轮“永不维修”太差了（机器一旦从 $W$ 坏到 $B$ 就永远只能赚 $0$ 分，导致 $V^{\pi_0}(B)=0$，把 $W$ 选 <code>Run</code> 的价值也拖低到了 $10$）；到了第 1 轮，既然已经决定“坏成 $B$ 就会马上花 $10$ 万修好”（兜底价值飙升到 $V^{\pi_1}(B)=24.62$！），那么在 $W$ 状态下继续冒险开一周不仅能白赚 $4$ 万，就算运气不好变坏了也有高价兜底，算下来继续开能值 $26.15 &gt; 24.62$——所以“趁还没彻底坏继续榨干剩余价值，坏了再修”才是全局最优策略！</p>
+              </div></div>
+            </div>
+
+            <h2>★ 本讲速记</h2>
+            <div class="recap">
+              <div class="card">
+                <h4>MDP 与动态规划（DP）</h4>
+                <p>策略总数 $|A|^{|S|}$；评估精确解 $(I-\gamma P^\pi)^{-1}R^\pi$；Bellman 算子 $\gamma$-压缩 $\|\mathcal{T}V'-\mathcal{T}V\|_\infty \le \gamma\|V'-V\|_\infty$；VI 单步 $O(|S|^2|A|)$ 渐近收敛，<strong>PI 在有限状态 MDP 中有限步精确收敛</strong>。</p>
+              </div>
+              <div class="card">
+                <h4>RL 本质与策略梯度</h4>
+                <p>RL 交互数据<strong>非 i.i.d.</strong>；机器维修最优策略 <code>[Run, Run, Repair]</code>，$V^*\approx(44.30, 32.41, 29.87)$；REINFORCE 用完整轨迹折扣回报 $u_t$ 执行梯度上升 $\theta \leftarrow \theta + \beta \sum u_t \nabla_\theta\ln\pi(a_t\mid s_t;\theta)$。</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

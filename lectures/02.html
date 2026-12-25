@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>02 状态空间搜索算法 · 人工智能讲义</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/mathjax-config.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <script src="../assets/nav-data.js"></script>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/app.js"></script>
+  <script defer src="../assets/widgets.js"></script>
+</head>
+<body>
+  <div class="VPDocLayout">
+    <main class="VPDocMain">
+      <div class="VPDocContainer">
+        <div class="content-container">
+          <article class="vp-doc">
+            <div class="lec-kicker">ARTIFICIAL INTELLIGENCE · LECTURE 02</div>
+            <h1>状态空间搜索算法（零基础详讲版）</h1>
+            <p class="lead">
+              欢迎进入课程 Part 1：经典规则与搜索 AI！如果你从未学过图论或数据结构，完全没关系——本讲把“搜索”还原成最接地气的日常直觉（就像用导航软件找最近路线、玩拼图或走迷宫），并配齐 <strong>14 张满宽高清原课件与课堂手写板书</strong>，逐笔翻译老师在吸尘器六元组、迷宫坐标、BFS/DFS/UCS 步步推演、3/8/15-Puzzle 逆序数不变量以及 Greedy 反例与 A* 寻路上的每一处红蓝笔迹，最后用零跳跃的逻辑证明 A* 为什么又快又最优。
+            </p>
+            <div class="chips">
+              <span class="chip">来源：Lec02-FA26-搜索 Annotated.pdf（118 页）</span>
+              <span class="chip">收录 14 张满宽高清原图与板书逐行翻译</span>
+              <span class="chip">1 个交互演示</span>
+              <span class="chip">零基础精读约 55 分钟</span>
+            </div>
+            <div class="ctrl">
+              <button class="btn" id="toggleAllQA" type="button">展开全部答案</button>
+              <span class="ctrl-legend">关联 <strong>HW1 Problem 1</strong> · <strong>期末判断题 #1</strong> · 点击任意大图可进一步全屏放大</span>
+            </div>
+
+            <p><strong>本讲结构</strong> <span class="src">P5–116</span>：① 智能体环境与状态空间图六元组建模（罗马尼亚地图、吸尘器手写板书、迷宫坐标与广义搜索视角）→ ② 无信息搜索（BFS 队列、3-Puzzle 重复状态剪枝、DFS 栈回溯、逆序数不可达奇偶不变量、UCS 优先队列完整推演与五大算法总表）→ ③ 有信息搜索（启发式函数、Greedy 罗马尼亚寻路与反例板书、A* 完整算式与三图对比、可容许性 Blocking 证明、一致性与占优性）。</p>
+
+            <!-- ==================== PART 1 ==================== -->
+            <div class="part-label">PART 1 · 把现实问题翻译成“状态空间图”</div>
+            <h2>2.1 智能体最简环境与状态空间图六元组 <span class="src">P5, P10–26</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：AI 里的“搜索”不是百度查资料，而是“在路口地图里找路线”！</div>
+              <p>生活中说“搜索”，大家会想到去百度/Google 查网页——但在 AI 术语里，那叫做<strong>信息检索（Information Retrieval）</strong> <span class="src">P25</span>。而本讲的<strong>搜索（Search）</strong>，指的是：你现在身处某个初始局势（比如在家门口、或面对一个打乱的魔方），心里有一个明确目标（比如到达机场、或拼好魔方），你想在电脑里提前推演出一套<strong>合法动作序列</strong>，一步步把你从起点带到终点，而且最好让总路程或总花费最小！</p>
+              <p>现实世界很复杂（路上有突发堵车、可能有对手捣乱），所以作为零基础入门，本讲我们先研究<strong>最简环境（Simplest Environment）</strong> <span class="src">P10–12</span>：<strong>单智能体</strong>（没人与你博弈）、<strong>完全可观测</strong>（全局信息尽收眼底）、<strong>确定性</strong>（迈出一步去哪儿百分之百确定，不掷骰子）、<strong>静态</strong>（你思考时世界不会偷偷变化）、<strong>离散</strong>（状态和动作都可以一个个列举）、<strong>已知环境</strong>（地图和规则全知道）。</p>
+            </div>
+
+            <div class="box def">
+              <div class="box-h"><span class="tag">核心定义</span><span>把任意离散问题装进电脑的标准模板：状态空间图六元组</span><span class="src">P14–16</span></div>
+              <p>要想让计算机帮你搜索，必须先用下面 6 个零件把问题说清楚（每一个符号都对应一件很具体的事）：</p>
+              <ol>
+                <li><strong>状态空间（State Space, $S$）</strong>：所有可能局势的集合（地图上所有“路口/城市”的总集合）；</li>
+                <li><strong>初始状态（Initial State, $s_0$）</strong>：你一开始所处的位置（$s_0 \in S$）；</li>
+                <li><strong>目标状态（Goal State, $G \subseteq S$）</strong>：你想抵达的终点集合（可以不止一个终点！），也可写成判断函数 $\text{GoalTest}(s)$；</li>
+                <li><strong>行动集合（Actions, $A(s)$）</strong>：身处状态 $s$ 时允许执行的所有合法动作；</li>
+                <li><strong>转移模型（Transition Model, $T(s, a) = s'$）</strong>：告诉计算机“如果在状态 $s$ 执行动作 $a$，下一步会到达哪个新状态 $s'$”；</li>
+                <li><strong>动作代价函数（Action Cost Function, $c(s, a, s')$）</strong>：从 $s$ 通过动作 $a$ 走到 $s'$ 需要付出的单步花销（比如公里数、耗时或步数，通常假设存在正下界 $c \ge \epsilon &gt; 0$，绝不能出现负代价白嫖）。</li>
+              </ol>
+              <p>把动作首尾相连叫做<strong>路径（Path）</strong>；从 $s_0$ 走到任一目标态的路径叫<strong>解（Solution）</strong>；路径总代价最小的解叫做<strong>最优解（Optimal Solution）</strong>。</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec02/p015.png" alt="罗马尼亚部分地区简化道路图与目标城市布加勒斯特" loading="lazy">
+              <figcaption><strong>图 1：AI 搜索教科书最经典案例——罗马尼亚道路图（从 Arad 出发，前往红圈标出的首都 Bucharest）</strong> <span class="src">P5 / P15</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 1）：</strong>这张《人工智能：一种现代方法》里的“罗马尼亚地图”贯穿了整讲的后半部分！图中每个红色小方块城市就是一个<strong>状态</strong>（如最左侧的起点 Arad、右下角老师用大红圈标出的目标 Bucharest），每条连线就是一个<strong>合法动作</strong>，线上标的数字就是<strong>动作代价</strong>（道路英里数）。
+              <p><strong>先留一个绝妙的思考伏笔</strong>：请用眼睛顺着地图加一加两条从 <code>Arad</code> 去 <code>Bucharest</code> 的路线：</p>
+              <ul>
+                <li><strong>路线①（只经过 3 条边）</strong>：<code>Arad → Sibiu → Fagaras → Bucharest</code>，总距离 $= 140 + 99 + 211 = \mathbf{450}$ 英里；</li>
+                <li><strong>路线②（要经过 4 条边）</strong>：<code>Arad → Sibiu → Rimnicu Vilcea → Pitesti → Bucharest</code>，总距离 $= 140 + 80 + 97 + 101 = \mathbf{418}$ 英里！</li>
+              </ul>
+              <p>看到了吗？<strong>经过城市更少（步数少）的路线①，总里程反而比路线②远了 32 英里！</strong>这就是为什么后面当边权不等时，只按步数找路的 BFS 会失效，必须升级成 UCS 和 A*！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec02/p017.png" alt="Example 1 真空吸尘器世界与红笔状态标注" loading="lazy">
+              <figcaption><strong>图 2：Example 1 真空吸尘器世界——老师用红笔提炼出描述整个世界所需的最小信息三元组 $(X, Y_A, Y_B)$</strong> <span class="src">P17</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写标注精讲（图 2：如何从文字题里抽象“状态”？）</div>
+              <ol>
+                <li><strong>看底部黄色高亮文字</strong>：世界里只有 A、B 两个方格，每格要么干净、要么脏；智能体（红圈圈住的吸尘器）可以「向左移动、向右移动、清理所占据的方格」。</li>
+                <li><strong>看左上角老师手写的红笔 <code>(X, Y_A, Y_B)</code></strong>：初学者最容易漏掉信息！要完整刻画眼前局势，光记“吸尘器在哪儿（$X$）”不够，还必须同时记下“A 格干不干净（$Y_A$）”和“B 格干不干净（$Y_B$）”。这三个变量打包成一个三元组，就是数学上的一个<strong>状态</strong>！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec02/p018.png" alt="真空吸尘器完整六元组建模纯手写板书" loading="lazy">
+              <figcaption><strong>图 3：纯手写板书——手把手把真空吸尘器世界完整写成六元组数学模型</strong> <span class="src">P18</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 3：六元组标准答题模板！）</div>
+              <p>请逐行对照老师在图 3 上写下的 6 条红笔答案，以后考试遇到任何“请对 XX 问题建模为状态空间搜索”都可以照这个格式拿满分：</p>
+              <ol>
+                <li><strong>状态空间 $S$</strong>：$S = \{(X, Y_A, Y_B) \mid X \in \{A, B\},\; Y_A, Y_B \in \{0, 1\}\}$（这里约定 $0$ 表示脏、$1$ 表示干净）。位置 $X$ 有 2 种可能，$Y_A$ 有 2 种，$Y_B$ 有 2 种，由乘法原理得状态总数 $|S| = 2 \times 2 \times 2 = \mathbf{8}$！</li>
+                <li><strong>初始状态</strong>：红线下划线标出的 $(A, 0, 0)$ —— 吸尘器一开始站在 A 格，且 A、B 两格都是脏的。</li>
+                <li><strong>目标状态</strong>：$(A, 1, 1)$ 或 $(B, 1, 1)$ —— <strong>特别注意！</strong>目标态不一定是唯一的：只要 A、B 两格都变干净（都是 $1$），吸尘器最后停在 A 还是停在 B 都算完成任务！</li>
+                <li><strong>行动集合 $A$</strong>：$A = \{L, R, S\}$，分别代表向左移（Left）、向右移（Right）、吸尘（Suck）。</li>
+                <li><strong>转移模型 $T$</strong>：老师举了一个具体例子 <code>T((A, 0, 0), R) = (B, 0, 0)</code> —— 在 A 格且两格都脏时执行右移 <code>R</code>，吸尘器挪到 B 格，两格依然脏。（类似地，执行 <code>S</code> 会变成 <code>(A, 1, 0)</code>；在 A 格执行 <code>L</code> 撞墙则停留在原地 <code>(A, 0, 0)</code>。）</li>
+                <li><strong>动作代价函数</strong>：红波浪线下划“动作代价函数”，旁边红笔写 <code>1</code> —— 表示每执行一个动作的代价都恒等于 $1$（即寻找最少步数方案）。</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec02/p020.png" alt="Example 2 二维迷宫建模与红笔坐标系板书" loading="lazy">
+              <figcaption><strong>图 4：Example 2 二维迷宫问题——建立 $(x, y)$ 网格坐标系，把走迷宫变成离散网格搜索</strong> <span class="src">P20</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写标注精讲（图 4：迷宫坐标系与广义搜索视角）</div>
+              <ol>
+                <li><strong>看红色坐标系</strong>：老师沿顶部画了水平向右的 $x$ 轴（标 $0,1,2,3,4$，红圈圈出 <code>4</code>），沿左侧画了竖直向下的 $y$ 轴（标 $0,1,2,3$ 并手写补出 <code>4</code>，红圈圈出 <code>1</code>）。于是迷宫里每个空格子都可以用二维坐标 $(x, y)$ 唯一表示！</li>
+                <li><strong>看两个大红圈</strong>：起点 <code>You</code> 落在坐标 $(4, 1)$，出口 <code>Exit</code> 落在坐标 $(0, 4)$；动作集合为上下左右 $\{U, D, L, R\}$（遇到粗黑墙线不可穿过），两个红叉 <code>X</code> 标出了走不通或偏离方向的格子；绿线展示了一条共 7 步的最短逃生路径（<code>Distance to exit (7)</code>）。</li>
+                <li><strong>跳出迷宫看全局（广义搜索视角 <span class="src">P23</span>）</strong>：其实整个 AI 都可以看成“搜索”——下棋是在棋局空间里搜索好招法，传统机器学习是在函数空间里搜索好曲线，深度学习是在亿维连续参数空间里用梯度搜索最优权重！区别仅仅在于空间是“离散图”还是“连续曲面”。</li>
+              </ol>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">课堂 Quiz（数清楚状态空间有多大！）：一个地图有 $n=10$ 个无障碍格子、$b=3$ 个箱子和 $1$ 个智能体（互不重叠）。(1) 所有箱子完全相同时状态空间多大？(2) 箱子颜色各不相同时状态空间多大？<span class="src">P26</span></div>
+              <div class="a"><div class="a-body">
+                <p><strong>第一步</strong>：先安排智能体站哪一格——10 个空格任选 1 格，有 $10$ 种选法，还剩 $10 - 1 = 9$ 个空格。</p>
+                <p><strong>(1) 3 个箱子一模一样（不区分顺序，用组合数）</strong>：从剩下的 9 格里任挑 3 格放箱子：
+                  $$|S| = 10 \times \binom{9}{3} = 10 \times \frac{9 \times 8 \times 7}{3 \times 2 \times 1} = 10 \times 84 = \mathbf{840}.$$</p>
+                <p><strong>(2) 3 个箱子颜色不同（区分顺序，用排列数）</strong>：第 1 个箱子有 9 种放法、第 2 个有 8 种、第 3 个有 7 种：
+                  $$|S| = 10 \times 9 \times 8 \times 7 = \mathbf{5040}.$$</p>
+              </div></div>
+            </div>
+
+            <!-- ==================== PART 2 ==================== -->
+            <div class="part-label">PART 2 · 无信息搜索（盲目搜索）：BFS、DFS 与 UCS</div>
+            <h2>2.2 宽度优先搜索（BFS）与重复状态剪枝 <span class="src">P30–42</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：像往池塘里扔石子，一圈一圈均匀扩散——用“排队买奶茶”的队列！</div>
+              <p><strong>无信息搜索（Uninformed / Blind Search）</strong>的意思是：算法根本不知道目标藏在东南还是西北，只能闷头系统性地逐个试探。所有搜索算法都会维护一个叫<strong>前沿集合（Frontier / Fringe）</strong>的待办名单，存放着“已经发现、但还没往外展开过的节点”。</p>
+              <p><strong>宽度优先搜索（BFS, Breadth-First Search）</strong>管理待办名单的规矩极其公平——<strong>先进先出队列（FIFO Queue）</strong>，就像排队买奶茶：<strong>谁先排进队，就先轮到谁展开邻居</strong>！结果自然就是：先把离起点 0 步的节点展开，再把所有离起点 1 步的节点全展开，再展开所有离起点 2 步的……绝不会放过任何近处目标而先去瞎逛远处！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec02/p035.png" alt="BFS 在无权图上逐层扩展的课堂标注板书" loading="lazy">
+              <figcaption><strong>图 5：课堂板书——BFS 在无权图 $S\text{-}A\text{-}B,\; S\text{-}C\text{-}G,\; A\text{-}C$ 上的完整逐层展开过程</strong> <span class="src">P35</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 5：跟着队列一步步走！）</div>
+              <p>右上角是原状态空间图（共 5 个节点 $S, A, B, C, G$，每条无向边代价都是 1；目标是 $G$）。注意下标数字 $S_1, A_2, C_3$ 表示<strong>被弹出扩展的先后顺序</strong>：</p>
+              <ol>
+                <li><strong>Step 1（中间红底框）</strong>：初始队列只有起点 <code>[S]</code>。弹出 <strong>$S_1$</strong>（第 1 个被扩展），把它的两个邻居 $A, C$（老师画了两个红圈）排进队尾 → 队列变为 <code>[A, C]</code>。</li>
+                <li><strong>Step 2-1（左下搜索树）</strong>：按先进先出，队头是 $A$！弹出 <strong>$A_2$</strong>（老师画红框标出），发现 $A$ 的邻居是 $B$ 和 $C$（红圈），把它们排到队尾 → 队列变为 <code>[C, B, C]</code>。（注意：刚放进去的 $B, C$ 深度都是 2，必须排在深度 1 的 $C$ 后面！）</li>
+                <li><strong>Step 2-2（右下搜索树）</strong>：现在排在队头的是深度 1 的 <strong>$C_3$</strong>（红圈）！弹出 $C_3$，展开它的邻居 $A$ 和 $G$（两个红圈）——<strong>命中目标 $G$！</strong>看老师在 $G$ 下方画的红色箭头与大红对勾 ✓，顺着树根找回去得到最短路径 $S \to C \to G$（仅 2 步）！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec02/p039.png" alt="3-Puzzle 上 BFS 识别并剪除重复状态板书" loading="lazy">
+              <figcaption><strong>图 6：课堂板书——3-Puzzle 数字推盘上的 BFS 与“重复状态（Repeated State）”红叉剪枝</strong> <span class="src">P39</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 6：为什么一定要记 <code>Visited</code> 集合？）</div>
+              <ol>
+                <li><strong>看最顶部根节点</strong>：这是一个 $2\times 2$ 的 3-Puzzle（数字 1, 2, 3 加一个灰色空格），初始为上排 <code>[3, 1]</code>、下排 <code>[2, 空格]</code>。</li>
+                <li><strong>第 1 层展开</strong>：空格有两种合法滑法——往上滑 $\uparrow$ 得到左子节点 <code>[3, 空格; 2, 1]</code>；往左滑 $\leftarrow$ 得到右子节点 <code>[3, 1; 空格, 2]</code>（老师用红底大圆圈圈出，先留在队列里排队）。</li>
+                <li><strong>第 2 层展开左子节点</strong>：对 <code>[3, 空格; 2, 1]</code> 再滑动空格——
+                  <ul>
+                    <li>若往下滑 $\downarrow$，又变回了 <code>[3, 1; 2, 空格]</code>——这不就是刚才出发的根节点吗？！老师直接用一个<strong>大红叉 ×</strong> 把它砍掉！</li>
+                    <li>若往左滑 $\leftarrow$（红圈圈出左箭头），得到全新的状态 <code>[空格, 3; 2, 1]</code>，保留入队！</li>
+                  </ul>
+                </li>
+                <li><strong>看下方蓝色粗弯箭头与文字</strong>：“因为循环，该路径不再可能是到达目标状态的最优路径，故无需再探索”。只要在算法里加一个 <code>Explored / Visited</code> 集合（把已经访问过的状态记下来，再碰到就直接舍弃），就从容易死循环的<strong>树搜索（Tree Search）</strong>升级成了安全高效的<strong>图搜索（Graph Search）</strong>！</li>
+              </ol>
+            </div>
+
+            <h2>2.3 深度优先搜索（DFS）与滑动推盘的“逆序数定理” <span class="src">P43–52</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：DFS 像“不撞南墙不回头的探险家”——用叠盘子的栈（LIFO Stack）</div>
+              <p><strong>深度优先搜索（DFS, Depth-First Search）</strong>把 BFS 的队列换成了<strong>后进先出栈（LIFO Stack）</strong>——就像食堂叠盘子，永远只拿最上面刚放进去的那一只！每发现一个新岔路，立刻一头扎到最深处，直到撞上死胡同才退回上一个路口换条支路。</p>
+              <p><strong>优缺点极度鲜明</strong>：① <strong>极其省内存</strong>！它不需要像 BFS 那样把整圈庞大的波纹全存下来，只需要记住“当前脚下这一条单线路径”及沿途未试的兄弟节点，空间仅 $O(bm)$；② 但它<strong>既不完备</strong>（如果某条路无限深、或者有环且不判重，它会一去不复返），<strong>也不最优</strong>（可能先钻进一条弯弯绕绕的超长路线才撞见目标）！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec02/p046.png" alt="DFS 在同一图上的深度优先路径展开与回溯板书" loading="lazy">
+              <figcaption><strong>图 7：课堂板书——把同一张图换成 DFS，看它如何钻进死胡同 $B_3$、回溯再拐出次优路径 $S \to A \to C \to G$</strong> <span class="src">P46</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 7：一笔一划还原红色回溯箭头！）</div>
+              <p>还是图 5 那张一模一样的 5 节点图，我们跟着老师右下角的红蓝笔迹走一遍 DFS：</p>
+              <ol>
+                <li><strong>$S_1$（蓝圈）→ $A_2$（红圈）</strong>：从 $S$ 出发生成 $A, C$，DFS 不看 $C$，立刻一头扎进左子 $A_2$！</li>
+                <li><strong>$A_2 \to B_3$（红圈，撞死胡同！）</strong>：从 $A_2$ 生成 $B, C$，继续往深处扎进 $B_3$。$B$ 除了刚来的 $A$ 没有其他路了！看老师画的<strong>红色向上弯箭头</strong>：算法从 $B_3$ 退回 $A_2$，再顺着红色向下箭头转向兄弟节点 $C_4$！</li>
+                <li><strong>$C_4$（红圈）→ 先撞重复节点 $A$，再找到 $G_5$</strong>：$C_4$ 的左子是 $A$（已在当前路径 $S\text{-}A\text{-}C$ 上，标 <code>×</code> 并用红圈画回溯箭头退回 $C_4$），最后看右子 <strong>$G_5$</strong>（红圈 + 向下红箭头 + 底部红色大对勾 ✓）！</li>
+                <li><strong>看底部老师用大红字写下的遍历顺序 <code>S - A - B - C -> G.</code></strong>：最终 DFS 顺着树根报出的解是 $S \to A \to C \to G$（<strong>3 步</strong>），而刚才 BFS 找到的最优解 $S \to C \to G$ 只要 <strong>2 步</strong>！一张图彻底证明：<strong>DFS 不保证最优！</strong></li>
+              </ol>
+            </div>
+
+            <h3>神奇的离散数学彩蛋：为什么一半的 8-Puzzle 拼图永远拼不出来？ <span class="src">P50–52</span></h3>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：什么是“逆序数（Inversion）”？就是队伍里“高个子插队站到矮个子前面”的对数！</div>
+              <p>把一个数字推盘从左到右、从上到下排成一横排（直接跳过空格不写）。如果前面某个数字比后面某个数字大（即位置 $i &lt; j$ 但数值 $a_i &gt; a_j$），这一对就叫做一个<strong>逆序对</strong>。全部逆序对的个数，就叫<strong>逆序数</strong>！</p>
+              <p><strong>举个 3 秒就能算完的小例子</strong>：序列 <code>[3, 1, 2]</code>——</p>
+              <ul>
+                <li>看 <code>3</code> 后面比它小的数：有 <code>1</code> 和 <code>2</code> → 贡献 <strong>2 个</strong>逆序对 <code>(3,1), (3,2)</code>；</li>
+                <li>看 <code>1</code> 后面比它小的数：没有 → 贡献 <strong>0 个</strong>；</li>
+                <li>所以总逆序数 $= 2 + 0 = \mathbf{2}$！目标排好序的序列 <code>[1, 2, 3, ..., 8]</code> 没有任何插队，逆序数永远等于 <strong>0（偶数）</strong>。</li>
+              </ul>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec02/p052.png" alt="8-Puzzle 与 15-Puzzle 逆序数奇偶性不变量课堂板书" loading="lazy">
+              <figcaption><strong>图 8：课堂板书——8-Puzzle（3×3 奇宽度）逆序数奇偶不变 vs 15-Puzzle（4×4 偶宽度）逆序数+空格行号奇偶不变</strong> <span class="src">P52</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 8：看懂上下两排的红蓝圈，彻底秒杀可达性判断！）</div>
+              <p><strong>先看上半排（$3\times 3$ 的 8-Puzzle，宽度 $N=3$ 为奇数）</strong>：</p>
+              <ol>
+                <li><strong>第 1 步（红框初始态）</strong>：红星 <code>*</code> 标出左上角空格。按行展平成 <code>1 3 4 2 5 7 8 6</code>（红波浪线）。老师用红圈圈出“插队靠后”的两个小数 <code>2</code> 和 <code>6</code>：<code>2</code> 前面有比它大的 <code>3, 4</code>（2 对），<code>6</code> 前面有比它大的 <code>7, 8</code>（2 对），所以 <code>inversions = 4</code>（红圈圈出 <code>4</code>，偶数！）。</li>
+                <li><strong>第 1→2 步（空格向右水平滑）</strong>：红星 <code>*</code> 挪到第一行正中。注意展平后的序列（红底框）依然是 <code>1 3 4 2 5 7 8 6</code>，纹丝不动！所以<strong>左右水平移动永远让逆序数变化 $0$</strong>，仍为 $4$。</li>
+                <li><strong>第 2→3 步（空格向下竖直滑，与 <code>2</code> 交换）</strong>：在展平序列里，<code>2</code> 一下子往前跨过了 <code>3, 4</code> 整整 $N-1 = 2$ 个数！它原先跟这 2 个数全是逆序，跨过去后全变顺序，逆序数瞬间少了 2，变成 <code>inversions = 2</code>（蓝圈圈出 <code>2</code>，蓝箭头指向还剩下的乱序数字 <code>6</code>，只剩 <code>7-6, 8-6</code>）！</li>
+                <li><strong>第 3→4→5 步</strong>：水平移仍为 $2$，再竖直移让 <code>6</code> 跨过 <code>7, 8</code> 变成 <code>inversions = 0</code>（蓝底框目标态）。全程逆序数演化为 $4 \to 4 \to 2 \to 2 \to 0$，<strong>永远是偶数</strong>！</li>
+              </ol>
+              <p><strong>再看下半排（$4\times 4$ 的 15-Puzzle，宽度 $N=4$ 为偶数）</strong>：</p>
+              <ol>
+                <li><strong>第 1 步（蓝框初始态）</strong>：蓝星 <code>*</code> 所在行号（从第 0 行开始数）是 <code>blank row = 1</code>（黄底高亮 + 蓝箭头），此时 <code>inversions = 6</code>（蓝圈），两者相加 <code>sum = 1 + 6 = 7</code>（蓝波浪线，<strong>奇数</strong>！）。</li>
+                <li><strong>第 2→3 步（空格竖直下移，与 <code>7</code> 交换）</strong>：因为宽度是偶数 $N=4$，<code>7</code> 往前跨过了 $N-1 = 3$ 个（<strong>奇数个</strong>！）数字（<code>8, 9, 10</code>），所以逆序数奇偶性<strong>必然翻转</strong>（从 $6$ 变成 $3$，减了 3）；但与此同时，空格行号 <code>blank row</code> 也从 $1$ 变成 $2$（加了 1，奇偶性也翻转！）。老师用蓝大圈把 <code>2</code> 和 <code>3</code> 圈在一起——两处奇偶同时翻转，相加之和 <code>sum = 2 + 3 = 5</code> 依然保持<strong>奇数</strong>！</li>
+                <li><strong>最终到达目标态（第 5 步）</strong>：<code>blank row = 3</code>，<code>inversions = 0</code>，<code>sum = 3</code>（仍是奇数！）。全程 <code>sum</code> 演化为 $7 \to 7 \to 5 \to 5 \to 3$，奇偶性死死锁住不变！</li>
+              </ol>
+            </div>
+
+            <div class="box prin">
+              <div class="box-h"><span class="tag">经典定理</span><span>$N\times N$ 滑动推盘游戏的可达性判据（奇偶不变量）</span><span class="src">P50–52</span></div>
+              <ul>
+                <li><strong>奇数宽度棋盘（如 $3\times 3$ 的 8-Puzzle）</strong>：任意合法移动，<strong>逆序数的奇偶性恒不变</strong>。因为目标态逆序数为 $0$（偶数），<strong>凡是逆序数为奇数的初始局面，任何搜索算法都永远无解</strong>（恰好占全部 $9!$ 种摆法的一半！）。</li>
+                <li><strong>偶数宽度棋盘（如 $2\times 2$ 的 3-Puzzle、$4\times 4$ 的 15-Puzzle）</strong>：任意合法移动，<strong>「逆序数 + 空格行号」之和的奇偶性恒不变</strong>。只有初始态与目标态该和同奇或同偶时才有解！</li>
+              </ul>
+            </div>
+
+            <h2>2.4 一致代价搜索（UCS）与五大搜索算法性能总评 <span class="src">P53–76</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：过路费不一样时，按“目前累计花销最少”排队的优先队列！</div>
+              <p>还记得图 1 的罗马尼亚地图吗？当不同路段的过路费（边权）不相等时，BFS 只傻傻找“经过城市最少”的路线，结果可能一脚踩进天价高速！</p>
+              <p>解决办法特别自然：把 BFS 的普通队列升级成<strong>最小优先队列（Priority Queue）</strong>，给前沿里的每个节点贴一张“从起点走到这里一共花了多少钱”的账单——记为 <strong>$g(n)$</strong>。每次永远请出<strong>账单 $g(n)$ 最小</strong>的节点往外扩展！这就是<strong>一致代价搜索（UCS, Uniform-Cost Search）</strong>，它在数学上和运筹学里鼎鼎大名的 <strong>Dijkstra 最短路算法</strong>完全等价 <span class="src">P65</span>！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec02/p066.png" alt="UCS 带权搜索树原题与前两步展开板书" loading="lazy">
+              <figcaption><strong>图 9：课堂板书（上）——带权树有两个目标 $G_1$（总价 35）与 $G_2$（总价 21），UCS 起步先扩谁？</strong> <span class="src">P66</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 9：读懂带权树与 UCS 的起步）</div>
+              <ol>
+                <li><strong>先看右侧完整带权树</strong>：起点是 $A$（红圈），左边走到目标 $G_1$（红圈）的路径是 $A\xrightarrow{4} B \xrightarrow{13} E \xrightarrow{18} G_1$，总代价 $= 4 + 13 + 18 = \mathbf{35}$；右边走到目标 $G_2$（红圈）的路径是 $A\xrightarrow{11} C \xrightarrow{3} H \xrightarrow{7} G_2$，总代价 $= 11 + 3 + 7 = \mathbf{21}$。显然 $G_2$ 便宜得多！</li>
+                <li><strong>看左侧 (a)→(b)</strong>：(a) 起点 $A$ 的累计代价 $g(A)=0$（红圈）。(b) 展开 $A$ 生成 $B$（$g=4$，红圈）与 $C$（$g=11$，红圈）。因为 $4 &lt; 11$，老师在 $B(4)$ 下面打了一个<strong>大红对勾 ✓</strong>——虽然最终最优解藏在右边 $C$ 底下，但 UCS 此刻只知道眼前的代价，必须老老实实先扩展更便宜的 $B(4)$！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec02/p070.png" alt="UCS 完整演化步骤与不能在生成目标时提前停止的蓝圈提醒板书" loading="lazy">
+              <figcaption><strong>图 10：课堂板书（下）——UCS 完整演化 (a)–(f)：最容易考翻车的细节「生成目标 $G_2$ 时绝对不能立刻停！」</strong> <span class="src">P70</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 10：一步不漏核对每一步的 Frontier！）</div>
+              <p>紧跟 (c)→(d)→(e)→(f)，特别留意老师在 (e) 和 (f) 中画出的三个<strong>关键蓝圈</strong>：</p>
+              <ol>
+                <li><strong>图 (c)：展开 $B(4)$</strong> → 生成 $D(4+15=19)$、$E(4+13=17)$。此时前沿 Frontier 为 $\{C:\mathbf{11},\; E:17,\; D:19\}$ → 最小值是 <strong>$C(11)$</strong>！</li>
+                <li><strong>图 (d)：展开 $C(11)$</strong> → 生成 $F(11+4=15)$、$H(11+3=14)$。此时 Frontier 为 $\{H:\mathbf{14},\; F:15,\; E:17,\; D:19\}$ → 最小值是 <strong>$H(14)$</strong>！</li>
+                <li><strong>图 (e)：展开 $H(14)$</strong> → 生成 $N(14+1=15)$ 和目标 <strong>$G_2(14+7=21)$</strong>！（<em>贴心勘误：原图 (e) 中 $D$ 下标印刷笔误写成了 17，图 (f) 里已恢复为正确值 19。</em>）<br>
+                  <strong>⚠️ 全场最核心防坑点！</strong>此时目标 $G_2(21)$ 已经生成了，能立刻宣布结束吗？<strong>绝对不能！</strong>万一还没展开的 $F(15)$（老师画大蓝圈！）下面藏着一条只要 +2 就能到目标的 17 分捷径呢？所以此时必须继续按最小 $g$ 展开！</li>
+                <li><strong>图 (f)：展开蓝圈节点 $F(15)$</strong> → 生成 $L(15+6=21)$、$M(15+3=18)$。接下来优先队列会依次弹出所有代价严格小于 $21$ 的节点：$N(15)$（叶子）、$E(17)$（生成 $G_1:35,\; K:33$）、$M(18)$（叶子）、$D(19)$（生成 $I:31,\; J:29$）。直到队列里再也没有比 $21$ 更小的节点时，右下角蓝圈的 <strong>$G_2(21)$ 终于作为队头最小值被弹出</strong>——此刻才能百分百拍板：<strong>21 就是全局最优解！</strong></li>
+              </ol>
+            </div>
+
+            <div class="box prin">
+              <div class="box-h"><span class="tag">核心总表</span><span>五大搜索算法四大指标横向对比（期中期末必背表！）</span><span class="src">P53–74, P91–98</span></div>
+              <p><strong>先认识表格里的 5 个字母符号</strong>：$b$ = 分支因子（每个节点最多有多少个孩子）；$d$ = 最浅目标解的深度（最少步数）；$m$ = 搜索树的最大深度（可能为 $\infty$）；$C^*$ = 最优解路径总代价；$\epsilon &gt; 0$ = 单步动作代价的最小正下界（所以最优解最多走 $\lfloor C^*/\epsilon\rfloor$ 步）。</p>
+              <table>
+                <thead>
+                  <tr><th>算法</th><th>前沿排序依据</th><th>完备性（有解必找到？）</th><th>代价最优性</th><th>时间复杂度</th><th>空间复杂度</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td><strong>BFS</strong></td><td>深度 $d$（队列 FIFO）</td><td>是（$b$ 有限时）</td><td>仅当单步正代价相同（或代价是深度的非递减函数）</td><td>$O(b^d)$</td><td>$O(b^d)$</td></tr>
+                  <tr><td><strong>DFS</strong></td><td>最深优先（栈 LIFO）</td><td>否（无限树/无判重环会迷失）</td><td>否</td><td>$O(b^m)$</td><td><strong>$O(bm)$（极省内存！）</strong></td></tr>
+                  <tr><td><strong>UCS</strong></td><td>累计代价 $g(n)$</td><td>是（$c \ge \epsilon &gt; 0$）</td><td><strong>是</strong>（任意正边权）</td><td>$O(b^{1+\lfloor C^*/\epsilon\rfloor})$</td><td>$O(b^{1+\lfloor C^*/\epsilon\rfloor})$</td></tr>
+                  <tr><td><strong>Greedy</strong></td><td>启发式 $h(n)$</td><td>有限状态图搜索是 / 无限树否</td><td>否（易被近视诱饵误导）</td><td>依赖 $h$（最坏 $O(b^m)$）</td><td>依赖 $h$</td></tr>
+                  <tr><td><strong>A*</strong></td><td>$f(n)=g(n)+h(n)$</td><td>是（$c \ge \epsilon &gt; 0$）</td><td><strong>是</strong>（树搜索需可容许；图搜索需一致）</td><td>依赖 $h$（$h$ 越紧越快）</td><td>最坏指数级</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="box warn">
+              <div class="box-h"><span class="tag">高频考点</span><span>指数爆炸直觉计算与期末判断题 #1</span><span class="src">P62, P76, 期末判断题 #1</span></div>
+              <p><strong>为什么盲目搜索干不动现实大问题？（指数爆炸 <span class="src">P62</span>）</strong>：对于时间复杂度 $O(2^d)$ 的算法，哪怕我们花大价钱把计算机速度直接提升 <strong>1000 倍</strong>，原本能解深度 $d$，现在能解的深度 $d'$ 也仅仅满足 $2^{d'} = 1000 \cdot 2^d \implies d' - d = \log_2 1000 \approx \mathbf{9.97}$ 层！硬件提速千倍，深度竟然连 10 层都多算不出来！</p>
+              <p><strong>期末判断题 #1</strong>：“在搜索问题中，若每条边的代价完全相同，则 BFS 一定是代价最优的。” → <strong>正确 ✓</strong>（当每条边权都是同一个正数 $c &gt; 0$ 时，路径总代价 $= c \times \text{步数}$，BFS 按步数从小到大搜索，必然最先找到最少步数且最小代价的解！注意：一旦边权不等，BFS 就不再最优，必须改用 UCS 或 A*。）</p>
+            </div>
+
+            <!-- ==================== PART 3 ==================== -->
+            <div class="part-label">PART 3 · 有信息搜索（启发式搜索）：GREEDY 与 A*</div>
+            <h2>2.5 启发式函数 $h(n)$ 与贪心搜索（Greedy）的反例陷阱 <span class="src">P77–84, P92</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：给蒙眼的搜索算法配一只“指南针”——启发式函数 $h(n)$</div>
+              <p>无信息搜索（比如 UCS）就像以起点为圆心向四周画同心圆，哪怕目的地明明就在正东方，它也要把正西、正北、正南全搜个遍，浪费了大量算力！</p>
+              <p>如果我们结合领域常识，给每个节点 $n$ 配一个<strong>启发式函数 $h(n)$</strong>——用来<strong>估计从当前节点 $n$ 到终点大概还要走多远</strong>（例如罗马尼亚地图上两座城市的<strong>直线距离</strong>，或网格迷宫里的<strong>曼哈顿距离</strong> $|x_1-x_2|+|y_1-y_2|$ <span class="src">P79</span>），就能让算法直奔终点而去！</p>
+              <p>最直觉的用法叫<strong>贪心最佳优先搜索（Greedy Best-First Search）</strong>：每一步只看 Frontier 里谁的 $h(n)$ 最小（看起来离终点最近），就立刻扩展谁——但这种“只看眼前诱饵、不管来时路费”的急性子做法，藏着巨大的隐患！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec02/p082.png" alt="Greedy 罗马尼亚寻路与直线距离启发式表板书" loading="lazy">
+              <figcaption><strong>图 11：课堂板书——Greedy 搜索用“到 Bucharest 直线距离 $h(x)$”导航，优先挑 $h$ 最小的绿色 Frontier 节点</strong> <span class="src">P82</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 11：读懂 $h(x)$ 查表与 Greedy 决策）</div>
+              <ol>
+                <li><strong>看右下角红框表格 $h(x)$</strong>：列出了每个城市到终点 <code>Bucharest</code> 的地图直线距离（比如终点自己 <code>Bucharest = 0</code>，起点 <code>Arad = 366</code>）。老师用黄色荧光笔标出了 <code>Arad</code> 的三个邻居：<code>Sibiu = 253</code>、<code>Timisoara = 329</code>、<code>Zerind = 374</code>。</li>
+                <li><strong>看左侧搜索树 (a)→(b)</strong>：起点 <code>Arad (366)</code> 展开后，绿色前沿里有三个候选城市；比较它们的 $h$ 值：$253 &lt; 329 &lt; 374$，因此老师在 <code>Sibiu (253)</code> 旁打下<strong>红色对勾 ✓</strong>，下一步立刻扩展它！</li>
+                <li><strong>留个悬念</strong>：接下来 <code>Sibiu</code> 展开后会遇到 <code>Fagaras (h=178)</code> 和 <code>Rimnicu Vilcea (h=193)</code>。急性子 Greedy 看到 $178 &lt; 193$，就会一头冲进 <code>Fagaras → Bucharest</code>，走出总长 <strong>450 英里</strong>的次优路线，完美错过 418 英里的最优路！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec02/p092.png" alt="Greedy 算法非最优经典反例手写板书" loading="lazy">
+              <figcaption><strong>图 12：课堂板书——只需 5 个节点的反例，一针见血击碎 Greedy 的最优性幻想！</strong> <span class="src">P92</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 12：哪怕 $h$ 完全乐观，Greedy 依然会被坑！）</div>
+              <ol>
+                <li><strong>看图中的两条路线</strong>：
+                  <ul>
+                    <li><strong>上面诱饵路（红圈标出）</strong>：$S \xrightarrow{1} A \xrightarrow{20} G$，其中 $h(A) = 6$（老师用红色双箭头重点指出！）、$h(G) = 0$，注意 $A\to G$ 的边权是老师红圈标出的天价 <strong>20</strong>！</li>
+                    <li><strong>下面实惠路</strong>：$S \xrightarrow{1} B \xrightarrow{5} C \xrightarrow{5} G$，其中 $h(B) = 8,\; h(C) = 5$。</li>
+                  </ul>
+                </li>
+                <li><strong>看 Greedy 怎么中计</strong>：从 $S$ 展开后，Frontier 里有 $A$（$h=6$）和 $B$（$h=8$）。因为 $6 &lt; 8$，Greedy 毫不犹豫选择 $A$；展开 $A$ 后直接生成终点 $G$（$h=0$），立刻沿着 $S \to A \to G$ 结束！</li>
+                <li><strong>看底部老师红笔重重算出的账单</strong>：
+                  <ul>
+                    <li><code>Greedy 算法：S --- A --- G</code>（红下划线 + 箭头）→ 红圈标出总代价 $= 1 + 20 = \mathbf{21}$！</li>
+                    <li><code>实际最优解：S --- B --- C --- G</code> → 红笔写出总代价 $= 1 + 5 + 5 = \mathbf{11}$！</li>
+                  </ul>
+                </li>
+                <li><strong>深刻提醒</strong>：检验一下就会发现，这个图里所有启发式值都严格不超过真实剩余距离（$6\le 20,\; 8\le 10,\; 5\le 5$），也就是说<strong>即使 $h$ 是完全可容许的优质启发式，Greedy 依然无法保证最优！</strong></li>
+              </ol>
+            </div>
+
+            <h2>2.6 A* 算法：已走账单 $g(n)$ + 未来预算 $h(n)$ 的黄金平衡 <span class="src">P85–99</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：UCS 太保守、Greedy 太近视，把两者相加就诞生了 A*！</div>
+              <p>UCS 只看<strong>已经花掉的真实账单 $g(n)$</strong>（保证最优，但不知道目标方向，到处瞎搜）；Greedy 只看<strong>预计还要花的未来预算 $h(n)$</strong>（方向感强，但不管来路有多坑）。</p>
+              <p><strong>A* 算法</strong>的天才想法简单到令人拍案叫绝：给每个节点算一个<strong>“全程预计总花销”</strong>：
+                $$f(n) = \underbrace{g(n)}_{\text{已经花掉的实付账单}} + \underbrace{h(n)}_{\text{预计还要花的未来预算}}$$
+                每次从优先队列里永远弹出 <strong>$f(n)$ 最小</strong>的节点扩展！</p>
+              <p>顺便欣赏一下<strong>五大算法的终极大统一</strong> <span class="src">P85</span>：在 A* 中令 $h(n)\equiv 0 \implies$ 退化为 <strong>UCS</strong>；再令边权全为 $1 \implies$ 退化为 <strong>BFS</strong>；若把 $g(n)$ 扔掉只留 $h(n) \implies$ 退化为 <strong>Greedy</strong>！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec02/p088.png" alt="A* 算法在罗马尼亚地图上的完整 f=g+h 计算板书" loading="lazy">
+              <figcaption><strong>图 13：课堂板书——A* 算法在罗马尼亚地图上如何通过 $413 &lt; 415$ 精准避开 Fagaras 次优陷阱！</strong> <span class="src">P88</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 13：核对每一个 $f = g + h$ 算式！）</div>
+              <p>先看中下方黑框里的黄色高亮 <code>f=g+h</code>：每一步都检查全体绿色 Frontier 的 $f(n)$，挑最小者扩展！</p>
+              <ol>
+                <li><strong>(a) 初始状态</strong>：<code>Arad</code> 的 $f = 0 + 366 = 366$。</li>
+                <li><strong>(b) 展开 Arad</strong>：三个绿色前沿节点分别是：
+                  <ul>
+                    <li><code>Sibiu</code>：$f = 140 + 253 = \mathbf{393}$（最小，下一步扩展它！）；</li>
+                    <li><code>Timisoara</code>：$f = 118 + 329 = 447$；</li>
+                    <li><code>Zerind</code>：$f = 75 + 374 = 449$。</li>
+                  </ul>
+                </li>
+                <li><strong>(c) 展开 Sibiu（全场最精彩的一幕！）</strong>：看老师用红圈把已扩展路径 <code>Arad → Sibiu</code> 圈起来，同时用<strong>红色大括号 + 向下箭头</strong>把刚才没选中的 <code>Timisoara (447)</code> 和 <code>Zerind (449)</code> 延续到当前的前沿里（提醒大家：老 Frontier 节点并没有消失，依然在队列里排队竞争！）。<code>Sibiu</code> 新展开了 4 个节点：
+                  <ul>
+                    <li><code>Arad</code>：$280 + 366 = 646$；</li>
+                    <li><code>Fagaras</code>：$239 + 176 = 415$（注：原书图示写 176/表写 178，均 $\ge 415$）；</li>
+                    <li><code>Oradea</code>：$291 + 380 = 671$；</li>
+                    <li><strong><code>Rimnicu Vilcea</code></strong>：老师画红圈、打大红对勾 ✓，并在下方亲手拆解出算式 <strong><code>140 + 80 + 193 = 413</code></strong>（$140$ 是 Arad→Sibiu，$80$ 是 Sibiu→Rimnicu Vilcea，合计已走 $g=220$；再加右下角黄笔标出的直线距离 $h=193$）！</li>
+                  </ul>
+                </li>
+                <li><strong>对比刚才的 Greedy</strong>：Greedy 因为 $h(\text{Fagaras})=178 &lt; h(\text{Rimnicu Vilcea})=193$ 一头扎进了 450 英里的次优路；而 A* 把已走距离算进去后发现 $413 &lt; 415$，果断拐进 <code>Rimnicu Vilcea → Pitesti → Bucharest</code>，漂亮拿下 <strong>418 英里</strong>的全局最优解！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec02/p099.png" alt="Dijkstra 与 Greedy 与 A* 在凹字墙迷宫上的探索区域三图对比" loading="lazy">
+              <figcaption><strong>图 14：三强同场竞技（Red Blob Games）——UCS（左）太慢、Greedy（中）绕弯、A*（右）又快又最优！</strong> <span class="src">P99</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 14）：</strong>从左下角红星出发、绕过灰色凹字墙抵达右上角紫色 <code>X</code> 终点，方格里的数字暴露了三种算法的性格本质：
+              <ul>
+                <li><strong>左图 Dijkstra / UCS</strong>：格内数字是已走步数 $g$（$1,2,3,\dots,23$）。它像水波一样毫无方向感地淹没了几乎整张地图，甚至冲进了墙右下角完全没用的死角，虽然最终找到最短的 22 步白线，但浪费了大量计算。</li>
+                <li><strong>中图 Greedy Best-First</strong>：格内数字是到终点的估计距离 $h$。它一上来直冲着终点方向狠狠撞在凹字墙怀里，虽然探索的格子很少，但贴着墙角绕出来后走出的白色路径明显多走了好几步（<strong>不是最短路</strong>）。</li>
+                <li><strong>右图 A* Search</strong>：格内数字是 $f = g + h$。所有落在最优走廊上的格子估值清一色都是 <code>22</code>，稍微偏离最优路线估值就跳升到 <code>24</code>！A* 完美结合了两个世界的优点（<em>best of both worlds</em>）：<strong>既像 Dijkstra 一样稳稳拿到最短路径，又像 Greedy 一样大幅砍掉了背离终点的无效搜索区！</strong></li>
+              </ul>
+            </div>
+
+            <h2>2.7 A* 什么时候一定最优？可容许性、一致性与 Blocking 证明 <span class="src">P94–102</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：为什么启发式 $h(n)$ 可以“乐观低估”，但绝对不能“悲观高估”？</div>
+              <p>假设你要从宿舍去机场，真正最便宜的地铁只需要 30 元，打车要 80 元。如果你对地铁的“预算估价 $h$”太悲观，误以为地铁要花 100 元（高估了真实代价），那 A* 看到 $80 &lt; 100$，就会直接选打车结束搜索，<strong>永远不会去点开地铁方案验证它其实只要 30 元</strong>！</p>
+              <p>相反，只要你的估价永远保持<strong>乐观（绝不高估真实剩余代价）</strong>，最坏也就是多看几个备选方案，绝不会把真正的冠军挡在门外！这就是“可容许性”的直觉本质。</p>
+            </div>
+
+            <div class="box def">
+              <div class="box-h"><span class="tag">核心定义</span><span>可容许性（Admissibility）与一致性（Consistency）</span><span class="src">P94–97</span></div>
+              <p>记 $h^*(n)$ 为从状态 $n$ 出发到目标态的<strong>真实最小剩余代价</strong>：</p>
+              <ul>
+                <li><strong>可容许（乐观）启发式</strong> <span class="en">Admissible Heuristic</span>：对所有状态 $n$，满足
+                  $$0 \le h(n) \le h^*(n).$$
+                  直觉：<strong>永远不高估</strong>剩余路程（例如把迷宫里的墙全拆掉后算出的直线距离或曼哈顿距离——现实中有墙绕路只会更远，绝不可能比拆墙更近，所以一定可容许！）。</li>
+                <li><strong>一致（单调）启发式</strong> <span class="en">Consistent / Monotonic Heuristic</span> <span class="supp-badge">Appendix · 期末不考</span>：满足 $h(G)=0$，且对任意一条合法单步转移 $(n \xrightarrow{a} n')$ 满足“三角不等式”：
+                  $$h(n) \le c(n, a, n') + h(n').$$
+                  两边同时加上 $g(n)$（并利用 $g(n') = g(n) + c(n,a,n')$），立得 $f(n) = g(n)+h(n) \le g(n') + h(n') = f(n')$ —— 也就是说，<strong>一致性等价于 $f(n)$ 沿着任何路径单调非递减</strong>！</li>
+              </ul>
+            </div>
+
+            <div class="box prin">
+              <div class="box-h"><span class="tag">核心定理与零跳跃证明</span><span>A* 最优性（Blocking Argument）</span><span class="src">P95</span></div>
+              <p><strong>定理 1（树搜索 A* 最优性证明：Blocking Argument 反证法）</strong>：若 $h(n)$ 可容许，则树搜索 A* 必能找到代价最优解。</p>
+              <p><strong>零跳跃证明</strong>：设真正最优的目标节点为 $G_{\text{opt}}$（最优总代价 $C^*$），假设有个更贵的次优目标节点 $G_{\text{sub}}$（代价 $g(G_{\text{sub}}) &gt; C^*$）竟然抢在 $G_{\text{opt}}$ 之前被优先队列弹出了。我们来抓出它的矛盾：</p>
+              <ol>
+                <li>从起点 $s_0$ 沿着最优路径走向 $G_{\text{opt}}$，既然 $s_0$ 已展开而 $G_{\text{opt}}$ 还没展开，那么在 $G_{\text{sub}}$ 被弹出的那一瞬间，这条最优路径上必然至少有一个尚未展开的祖先节点 $n$ 正躺在当前 Frontier 里！</li>
+                <li>因为 $n$ 就坐在最优路径上，所以“走到 $n$ 的真实代价 $g(n)$”加上“从 $n$ 到终点的真实最短剩余代价 $h^*(n)$”，正好等于最优总代价：$g(n) + h^*(n) = C^*$。</li>
+                <li>把可容许性 $h(n) \le h^*(n)$、上式、以及次优假设 $C^* &lt; g(G_{\text{sub}})$（且目标态 $h(G_{\text{sub}})=0$）连成一串不等式：
+                  $$f(n) = g(n) + h(n) \le g(n) + h^*(n) = C^* &lt; g(G_{\text{sub}}) = g(G_{\text{sub}}) + 0 = f(G_{\text{sub}}).$$</li>
+                <li>既然 $f(n) &lt; f(G_{\text{sub}})$，按最小优先队列的铁律，队列<strong>必然先弹出 $n$</strong>，绝不可能先弹出 $G_{\text{sub}}$——矛盾！因此 $n$ 就像一根“路障（Blocker）”死死挡住了所有次优目标，护送 $G_{\text{opt}}$ 率先冲线！$\blacksquare$</li>
+              </ol>
+            </div>
+
+            <div class="supp-block" data-title="一致性推论（Appendix）、占优性⇒效率定理（Supplementary）与博弈附录" data-src="原课件 P27, P96–97, P102, P109–118">
+              <p><strong>定理 2（一致性推论，<span class="src">P96–97 Appendix</span>）</strong>：① <strong>一致 $\implies$ 可容许</strong>（沿最优路径把每一步的 $h(n)\le c + h(n')$ 累加，首尾相消立得 $h(n)\le h^*(n)$）；② 在带 <code>Visited</code> 去重的<strong>图搜索</strong>中，只要 $h$ 一致，每个节点<strong>第一次</strong>从队列弹出时就一定已经拿到了最优 $g(n)$，因此<strong>每个节点最多只需扩展一次</strong>！</p>
+              <p><strong>定理 3（占优性 ⇒ 效率，<span class="src">P102 Supplementary</span>）</strong>：若两个可容许启发式满足对所有状态 $h_a(n) \ge h_b(n)$（且至少某处严格大于），则称 <strong>$h_a$ 占优于 $h_b$</strong>。此时 $h_a$ 估得更贴近真实值 $h^*$，A* 用 $h_a$ <strong>永远不会扩展比 $h_b$ 更多的节点</strong>（搜索更快）！</p>
+              <p><em>注：原课件中 <strong>P27（状态空间计数 Appendix）</strong>与 <strong>P109–118（井字棋 / 围棋 / AlphaGo 与预测-优化闭环 Appendix）</strong>同样属于附录拓展，仅作了解，不在期末考试范围内。</em></p>
+            </div>
+
+            <div class="widget" data-widget="search-lab">
+              <div class="widget-h"><span class="badge">交互演示</span><span>状态空间搜索实验台：BFS / DFS / UCS / Greedy / A*</span></div>
+              <div class="widget-b">
+                <p class="widget-note">点击网格放置/移除障碍墙，切换五种搜索算法运行，实时对比扩展节点数、步数与路径总代价（绿色格子为高代价泥地=4，灰格=1，亲眼见证 BFS 踩泥地非最优，而 UCS / A* 自动绕行拿到最优解，且 A* 扩展节点远少于 UCS！）。</p>
+                <div class="ctrl">
+                  <div class="seg" id="searchAlgoSeg">
+                    <button type="button" class="active" data-algo="bfs">BFS</button>
+                    <button type="button" data-algo="dfs">DFS</button>
+                    <button type="button" data-algo="ucs">UCS</button>
+                    <button type="button" data-algo="greedy">Greedy</button>
+                    <button type="button" data-algo="astar">A* (曼哈顿)</button>
+                  </div>
+                  <button class="btn primary" id="searchRunBtn" type="button">▶ 运行搜索</button>
+                  <button class="btn" id="searchResetBtn" type="button">重置地图</button>
+                </div>
+                <div id="searchGridWrap"></div>
+                <div class="stats" id="searchStats"></div>
+                <div class="out" id="searchOut">选择算法并点击「运行搜索」，观察不同策略在带权重地形上的表现差异。</div>
+              </div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">课堂 Quiz：在 8-Puzzle 中，$h_1(n)$ 为错位方块个数，$h_2(n)$ 为每个方块到其目标位置的曼哈顿距离之和。两者是否都可容许？谁占优于谁？<span class="src">P101</span></div>
+              <div class="a"><div class="a-body">
+                <p><strong>两者都可容许（而且都一致）</strong>：</p>
+                <ul>
+                  <li>任何一块放错位置的方块，至少要移动 $1$ 步才能归位，故 $h_1(n) \le h^*(n)$；</li>
+                  <li>方块每次只能上下左右移动 1 格（不能斜穿），归位步数至少等于它的曼哈顿距离，故 $h_2(n) \le h^*(n)$。</li>
+                </ul>
+                <p>对于每一个错位方块，它的曼哈顿距离必然 $\ge 1$，因此逐块相加恒有 $h_2(n) \ge h_1(n)$ —— 即 <strong>$h_2$ 占优于 $h_1$</strong>！实际中用 $h_2$ 跑 A* 扩展的节点数往往不到 $h_1$ 的十分之一。</p>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">HW1 Problem 1 实战：4L 和 3L 无刻度水壶，初始 $(0,0)$，目标<strong>任一壶</strong>恰有 2L 水。(1) 每步代价均为 1 时，BFS 找到的最少动作数是多少？(2) 若装入 $k$ 升水代价为 $k$、倒空与互倒代价均为 1，BFS 还能保证最优吗？<span class="src">HW1 P1</span></div>
+              <div class="a"><div class="a-body">
+                <p><strong>(1) 最少 4 步</strong>（千万看清题干是“任一壶”有 2L，不是非得在 4L 壶里！）：
+                  $$(0,0) \xrightarrow{\text{装满 3L}} (0,3) \xrightarrow{\text{3L 倒入 4L}} (3,0) \xrightarrow{\text{装满 3L}} (3,3) \xrightarrow{\text{3L 倒满 4L}} (4,2).$$
+                  此时 3L 壶里恰好剩下 2L 水，共 4 步！（如果强行要求 4L 壶里有 2L，才需要再倒空 4L、再把 2L 倒进去，共 6 步。）</p>
+                <p><strong>(2) 不能！</strong>当装水代价按升数计费时，每条边的代价不再相等——BFS 只最小化步数，不关心累计水量代价（例如上述 4 步方案装了两次 3L 水 + 两次互倒，总代价 $3+1+3+1=8$）。在不等正边权下，必须改用 <strong>UCS（或配可容许启发式的 A*）</strong>才能保证找到最小总代价解。</p>
+              </div></div>
+            </div>
+
+            <h2>★ 本讲速记</h2>
+            <div class="recap">
+              <div class="card">
+                <h4>无信息三剑客与不变量</h4>
+                <p><strong>BFS</strong>：队列 FIFO，$O(b^d)$ 空间，等正边权必最优；<br><strong>DFS</strong>：栈 LIFO，$O(bm)$ 极省内存，不完备不最优；<br><strong>UCS</strong>：按 $g(n)$ 优先队列，<strong>目标弹出时才停</strong>，任意正边权必最优；<br><strong>推盘可达性</strong>：奇宽看逆序数奇偶，偶宽看「逆序数+空格行号」奇偶。</p>
+              </div>
+              <div class="card">
+                <h4>A* 最优性铁律</h4>
+                <p>$f(n)=g(n)+h(n)$；<strong>可容许</strong>（$0\le h\le h^*$）用 Blocking Argument 证树搜索最优；<strong>一致</strong>（$h(n)\le c+h(n')$）保图搜索每节点仅扩一次；启发式越紧（<strong>占优</strong> $h_a \ge h_b$），扩展节点越少、搜索越快。</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

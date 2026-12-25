@@ -1,0 +1,400 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>08 决策树、集成学习与统计学习理论 · 人工智能讲义</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/mathjax-config.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <script src="../assets/nav-data.js"></script>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/app.js"></script>
+  <script defer src="../assets/widgets.js"></script>
+</head>
+<body>
+  <div class="VPDocLayout">
+    <main class="VPDocMain">
+      <div class="VPDocContainer">
+        <div class="content-container">
+          <article class="vp-doc">
+            <div class="lec-kicker">ARTIFICIAL INTELLIGENCE · LECTURE 08</div>
+            <h1>决策树、集成学习与统计学习理论（零基础详讲版）</h1>
+            <p class="lead">
+              哪怕在深度学习席卷图像与语言的今天，在金融风控、医疗表格、推荐竞赛等<strong>表格型数据（Tabular Data）</strong>战场上，决策树家族（随机森林、XGBoost、LightGBM）依然是当之无愧的王者。本讲从“相亲问问题”的日常直觉讲起，收录<strong>全部 14 张满宽高清原课件与课堂手写板书</strong>，手把手逐行翻译老师在黑板上算出的每一笔贷款审批 <strong>ID3 信息增益</strong>、<strong>C4.5 增益率</strong>与 <strong>CART 基尼指数</strong>，彻底讲透 <strong>Bootstrap 63.2% 定律、Bagging、随机森林与 Boosting</strong>，并逐行拆解<strong>偏差–方差分解（Bias–Variance Decomposition）两页完整手写证明</strong>与集成相关性方差公式！
+            </p>
+            <div class="chips">
+              <span class="chip">来源：Lec08-FA26-DecisionTree-Ensemble-SLT Annotated.pdf（63 页）</span>
+              <span class="chip">收录全部 14 张满宽高清原图与板书逐行翻译</span>
+              <span class="chip">1 个交互演示</span>
+              <span class="chip">零基础精读约 65 分钟</span>
+            </div>
+            <div class="ctrl">
+              <button class="btn" id="toggleAllQA" type="button">展开全部答案</button>
+              <span class="ctrl-legend">关联 <strong>HW2 P4–5 &amp; Bonus 2 · 期末选择题 #4 &amp; 判断题 #3</strong> · 点击任意大图可进一步全屏放大</span>
+            </div>
+
+            <p><strong>本讲结构</strong> <span class="src">P2–63</span>：① 决策树长什么样？信息熵的零基础直觉 → ② 贷款审批 15 条数据 ID3 两轮手算板书、C4.5 防 ID 过拟合与 CART 基尼指数手算板书 → ③ 集成学习：三个臭皮匠的二项分布数学、Bootstrap 有放回采样、Bagging、随机森林、Boosting 与四大分类器边界横评 → ④ 统计学习理论（SLT）：Bias–Variance 分解两页板书全证明、打靶图与 U-Curve、集成相关性方差定理。</p>
+
+            <!-- ==================== PART 1 ==================== -->
+            <div class="part-label">PART 1 · 决策树：像玩“20 个问题猜词游戏”一样做分类</div>
+            <h2>8.1 决策树结构与信息熵（Entropy）的直觉 <span class="src">P3–11</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：相亲或银行审贷款，先问哪一个问题最省事？</div>
+              <p>想象你是一名银行信贷审核员，面前摆着申请人的 4 项资料：年龄、有没有工作、有没有自己的房子、信贷记录。你会怎么决定“批不批贷款”？你天然会按一连串“如果……那么……”的流程图来查：<strong>“先看有没有房子？有房子直接批！没房子再看有没有工作？有工作也批，没工作直接拒！”</strong></p>
+              <p>把这张流程图画出来，就是一棵<strong>决策树（Decision Tree）</strong>！它不像线性回归或 SVM 那样需要算一堆乘法加权和，而是人类一眼就能看懂的规则树（<strong>可解释性极强</strong>）。建树唯一的核心难题是：<strong>问题这么多，第一步到底该先问哪个特征？</strong>答案非常朴素——<strong>优先问那个一问完就能让两拨人分得最干净（最“纯”）的问题！</strong></p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec08/p005.png" alt="决策树根节点、内部节点、叶节点与深度示意图" loading="lazy">
+              <figcaption><strong>图 1：决策树基本拓扑结构——根节点（第一个问题）、内部节点（继续追问）、叶节点（最终结论）与树深（Depth）</strong> <span class="src">P5</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 1）：</strong>看老师用红圈与波浪线标出的三个关键词——决策树是一种做<strong>分类</strong>（也可拓展做回归）的树形结构，由<strong>节点（node）</strong>和<strong>有向边（directed edge）</strong>构成：
+              <ul>
+                <li><strong>根节点（Root node）</strong>：最顶端的黑圈，代表全数据集接收到的第一个切分问题；</li>
+                <li><strong>内部节点（Internal node）</strong>：中间的红圈，表示数据还不够“纯”，需要挑下一个特征继续二分（Binary split）或多路切分；</li>
+                <li><strong>叶节点（Leaf node）</strong>：最底端画着绿叶子的终端节点，不再往下分，直接输出该叶子里的多数类别作为预测结果；</li>
+                <li><strong>深度（Depth）</strong>：从根走到最深叶节点经过的边数（图中为 Depth = 3）。树越深规则越细，训练准确率越高，但太深就会把噪点背下来导致<strong>过拟合</strong>！</li>
+              </ul>
+            </div>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：什么叫“信息熵（Entropy）”？——衡量一锅粥有多“混乱”！</div>
+              <p>我们怎么用数学给一堆数据的“混乱程度（不纯度 Impurity）”打分？信息论之父香农提出了<strong>信息熵</strong>：</p>
+              $$H(D) = \Ent(D) = -\sum_{i=1}^{K} p_i \log_2(p_i),$$
+              <p>其中 $p_i$ 是第 $i$ 类样本占总数的比例（约定 $0\log_2 0 = 0$）。为什么前面要加一个负号？因为概率 $p_i \in (0, 1]$，取对数 $\log_2(p_i)$ 是<strong>负数</strong>，加个负号正好把熵变成非负数！</p>
+              <p><strong>用摸球秒懂两个极端</strong>：① 盒子里 10 个球全是红球（$p_1=1, p_2=0$），完全不混乱，你闭着眼都能猜中，此时 $H = -1\log_2 1 - 0 = \mathbf{0}$；② 盒子里 5 红 5 蓝（$p_1=0.5, p_2=0.5$），最捉摸不透，此时 $H = -0.5\log_2(0.5) - 0.5\log_2(0.5) = -0.5(-1) - 0.5(-1) = \mathbf{1}$ 比特（平均正好需要问 1 个“是/否”问题才能猜出球的颜色）！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec08/p009.png" alt="信息熵公式与三大数学性质原课件图" loading="lazy">
+              <figcaption><strong>图 2：信息熵 $H = -\sum p_i \log_2(p_i)$ 及其三大核心性质（全纯为 0、等概率最大、越均匀越大）</strong> <span class="src">P9</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 2）：</strong>对照图中老师用青色荧光笔划出的三条核心性质：
+              <ol>
+                <li><strong>$H = 0$ 当且仅当只有一个类的概率为 $1$、其余全为 $0$</strong>（节点 100% 纯净，毫无意外感）；</li>
+                <li><strong>当所有类别概率完全相等时（$p_1 = \dots = p_K = \frac{1}{K}$），$H$ 达到最大值 $\log_2 K$</strong>（二分类时最大为 $1$，最混乱）；</li>
+                <li><strong>任何让各类概率趋向平均的变化都会使熵增大</strong>——数学上等价于熵函数是关于概率向量的<strong>严格凹函数</strong>！正因如此，由 Jensen 不等式可以严格证明：无论按哪个特征切分，切分后的加权平均熵绝不会比原来更大，即<strong>信息增益 $\Gain(D; A) \ge 0$ 永远成立</strong>（这正是 <strong>HW2 P4e</strong> 的核心证明题！）。</li>
+              </ol>
+            </div>
+
+            <!-- ==================== PART 2 ==================== -->
+            <div class="part-label">PART 2 · 贷款审批 15 样本完整手算：ID3、C4.5 与 CART</div>
+            <h2>8.2 跟着板书一步步手算贷款决策树（ID3 / C4.5 / CART） <span class="src">P12–23</span></h2>
+
+            <p><strong>信息增益（Information Gain）</strong>的定义极其符合直觉：<strong>切分前的混乱度（总熵）减去切分后的加权平均混乱度（条件熵）</strong>，也就是“问完特征 $A$ 之后，混乱度一下子降了多少”：
+            $$\Gain(D; A) = \Ent(D) - \Ent(D \mid A) = \Ent(D) - \sum_{v=1}^{V} \frac{|D_v|}{|D|}\Ent(D_v).$$
+            下降越多（增益越大），说明这个特征问得越值！下面我们紧跟老师的三页板书，拿李航《统计学习方法》中最经典的 <strong>15 条贷款审批记录</strong>（特征 $A_1$ 年龄、$A_2$ 有工作、$A_3$ 有自己的房子、$A_4$ 信贷情况；标签：批贷款“是” 9 条、“否” 6 条），把每一个小数都亲手核对一遍！</p>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec08/p014.png" alt="贷款数据集 ID3 根节点总熵与特征年龄条件熵信息增益完整手算板书" loading="lazy">
+              <figcaption><strong>图 3：课堂板书（ID3 第 1 步）——手算总熵 $\Ent(D)=0.971$、按年龄 $A_1$ 切分的条件熵 $0.888$ 与增益 $0.083$</strong> <span class="src">P14 上</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 3：ID3 信息增益 3 步标准手算模板）</div>
+              <ol>
+                <li><strong>红圈 ①：先算整个数据集 $D$ 的总熵（15 人中 9 人批贷、6 人拒贷）</strong>：
+                  $$\Ent(D) = -p\log_2 p - (1-p)\log_2(1-p) = -\frac{9}{15}\log_2\frac{9}{15} - \frac{6}{15}\log_2\frac{6}{15} \approx \mathbf{0.971} \quad (\text{蓝圈标出！}).$$</li>
+                <li><strong>红圈 ②：再算按特征 $A_1$（年龄：青年/中年/老年）切分后的条件熵 $\Ent(D \mid A_1)$</strong>：
+                  表格里青年 $D_1$、中年 $D_2$、老年 $D_3$ 恰好各有 $5$ 人，权重全都是 $\frac{5}{15} = \frac{1}{3}$，老师直接把公因子 $\frac{1}{3}$ 提到了方括号外面：
+                  <ul>
+                    <li><strong>蓝色波浪线 $\Ent(D_1)$（5 个青年：2 是 3 否）</strong>：$-\frac{2}{5}\log_2\frac{2}{5} - \frac{3}{5}\log_2\frac{3}{5} \approx 0.971$；</li>
+                    <li><strong>黑色波浪线 $\Ent(D_2)$（5 个中年：2 是 3 否）</strong>：$-\frac{2}{5}\log_2\frac{2}{5} - \frac{3}{5}\log_2\frac{3}{5} \approx 0.971$；</li>
+                    <li><strong>红色部分 $\Ent(D_3)$（5 个老年：4 是 1 否）</strong>：$-\frac{4}{5}\log_2\frac{4}{5} - \frac{1}{5}\log_2\frac{1}{5} \approx 0.722$；</li>
+                  </ul>
+                  三者加权平均：$\Ent(D \mid A_1) = \frac{1}{3}(0.971 + 0.971 + 0.722) \approx \mathbf{0.888}$（左下角蓝圈）！</li>
+                <li><strong>蓝圈 ③：相减得信息增益</strong>：
+                  $$\Gain(D; A_1) = 0.971 - 0.888 = \mathbf{0.083}.$$
+                  降幅非常小，说明单靠“年龄”来审贷款并不太管用！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec08/p015.png" alt="四个特征信息增益对比选出有自己的房子作为根节点原图与标注" loading="lazy">
+              <figcaption><strong>图 4：课堂板书（ID3 第 2 步）——对比全部四个特征的增益，$A_3$“有自己的房子”以 $0.420$ 遥遥领先当选根节点！</strong> <span class="src">P14 下</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写标注逐项精讲（图 4：为什么“有自己的房子”一骑绝尘？）</div>
+              <ol>
+                <li><strong>看左侧四个蓝勾与黄色荧光笔</strong>：用同样方法算完所有 4 个特征后，$\Gain(D;A_1)=0.083$、$\Gain(D;A_2)=0.324$、<strong>$\Gain(D;A_3)=0.420$（黄底最高！）</strong>、$\Gain(D;A_4)=0.363$。</li>
+                <li><strong>看右上角表格里的粉色荧光笔（直观秒懂！）</strong>：老师把“有自己的房子 = 是”的 6 行（ID 4, 8, 9, 10, 11, 12）全部涂成了粉红色，顺着往最右列“类别”一看——<strong>这 6 个人 100% 全部获批贷款（全是“是”）！</strong>也就是说，“有房”这一分支切完后<strong>熵直接暴跌为 $0$</strong>（彻底纯净），难怪信息增益高达 $0.420$！</li>
+                <li><strong>看中间蓝笔手绘草图</strong>：根节点写上“房子？”，左支 <code>Y</code>（有房）直接打勾结束（成叶节点“是”），右支 <code>N</code>（无房，黄色高亮的其余 9 人）还混杂着批与不批，需要进入下一轮递归！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec08/p018.png" alt="ID3 第二轮对无房 9 人子集 D2 递归计算信息增益的完整红笔板书" loading="lazy">
+              <figcaption><strong>图 5：课堂板书（ID3 第二轮递归）——对“无房”的 9 人子集 $D_2$ 继续算增益，最终由“有工作”一刀彻底分纯！</strong> <span class="src">P16</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 5：手把手看懂决策树怎么递归长出第二层）</div>
+              <ol>
+                <li><strong>看顶部红笔 <code>Iter #1: feature #3</code> 与右上角表格黄底标注</strong>：第一轮用完特征 #3（红圈“有自己的房子”）后，粉色的 6 人已经在左叶子结案了（看右下角树图里粉色高亮的叶节点“是”），现在只需要处理右侧箭头的剩余 <strong>9 人无房子集 $D_2$</strong>。</li>
+                <li><strong>数一数 $D_2$ 里有几个“是”、几个“否”</strong>：看右上角最右列红圈——在这 9 个无房的人里，只有 ID 3、13、14 这 <strong>3 个人</strong>批了贷款（“是”），其余 <strong>6 个人</strong>全拒（“否”）！</li>
+                <li><strong>算 <code>Iter #2</code> 当前子集总熵 $\Ent(D_2)$（红笔第 2 行）</strong>：
+                  $$\Ent(D_2) = -\frac{3}{9}\log_2\frac{3}{9} - \frac{6}{9}\log_2\frac{6}{9} \approx \mathbf{0.918}.$$</li>
+                <li><strong>再算各剩余特征在 $D_2$ 上的增益</strong>：老师以年龄 $A_1$ 为例写出 $\Ent(D_2 \mid A_1) = 0.667$，故 $\Gain(D_2; A_1) = 0.918 - 0.667 = \mathbf{0.251}$。而如果你看特征 $A_2$（有工作）——表格里无房但有工作的恰好就是 ID 3、13、14 这 3 人（全“是”），无房且无工作的 6 人全“否”！所以 $\Ent(D_2 \mid A_2) = 0$，增益达到满分 $\mathbf{0.918}$！</li>
+                <li><strong>最终整棵贷款树大功告成（右下角树图）</strong>：只需“有房？”→“有工作？”两层就 100% 精准分完了全部 15 人！</li>
+              </ol>
+            </div>
+
+            <div class="box warn">
+              <div class="box-h"><span class="tag">ID3 的致命漏洞与 C4.5 救场</span><span>为什么不能把“身份证号 / 样本 ID”放进 ID3？</span><span class="src">P17–19, HW2 P4</span></div>
+              <p><strong>灵魂拷问</strong>：回头看图 4 右上角表格的第一列——<code>ID</code>（1, 2, 3, ..., 15）！如果粗心把 <code>ID</code> 当成一个特征喂给 ID3，会发生什么灾难？</p>
+              <p>按 <code>ID</code> 切分，一下子分出 15 个分支，每个分支里只剩 1 个人，每个分支都 100% 纯净（条件熵 $= 0$）！于是 $\Gain(D; \text{ID}) = 0.971 - 0 = 0.971$，直接碾压“有房子”的 $0.420$ 夺得冠军！但这样的树面对第 16 号新客户时<strong>彻底抓瞎，毫无泛化能力</strong>！</p>
+              <p><strong>根本原因</strong>：ID3 信息增益<strong>天生严重偏爱取值数目极多的特征</strong>。为此 <strong>C4.5 算法</strong>改用<strong>信息增益率（Gain Ratio）</strong>，把增益除以该特征自身的分裂混乱度——<strong>属性固有值（Intrinsic Value）$\text{IV}(A)$</strong> 来做惩罚：
+              $$\text{GainRatio}(D; A) = \frac{\Gain(D; A)}{\text{IV}(A)}, \qquad \text{IV}(A) = -\sum_{v=1}^{V} \frac{|D_v|}{|D|}\log_2\frac{|D_v|}{|D|}.$$
+              按 <code>ID</code> 切 15 份时，$\text{IV}(\text{ID}) = \log_2 15 \approx 3.91$ 巨大无比，一除就把它的增益率压到很低（$0.971/3.91 \approx 0.248$），轻松拆穿假特征！（注：C4.5 实战中为防止偏好取值极少特征，常先筛出增益高于平均水平的特征再挑增益率最高者。）</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec08/p022.png" alt="CART 分类与回归树二叉切分算法与基尼指数公式原课件图" loading="lazy">
+              <figcaption><strong>图 6：CART（Classification and Regression Tree）算法标准流程——坚持“是/否”二叉切分，选基尼指数最小的切分点！</strong> <span class="src">P20</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 6，<code>sklearn</code> 决策树的底层引擎）：</strong>与 ID3/C4.5 每次把多值特征劈成好多叉不同，<strong>CART 永远只做“是/否”二叉树切分</strong>（例如年龄分为“是青年”vs“不是青年”），并且抛弃了需要算慢速对数 $\log_2$ 的信息熵，改用只需要做乘减运算的<strong>基尼指数（Gini Index）</strong>：
+              $$\Gini(D) = 1 - \sum_{k=1}^K p_k^2 \qquad \Bigl(\text{二分类简写为 } 2p(1-p) = 2p - 2p^2 \in [0, 0.5]\Bigr).$$
+              <p><strong>零基础秒懂 Gini 的概率含义</strong>：从集合 $D$ 里随机有放回抽两个样本，它俩<strong>类别不一致</strong>的概率恰好就是 $1 - \sum p_k^2$！越纯则抽到异类的概率越接近 $0$。注意右上角红波浪线式 (5.25) 与粉色高亮步骤 (2)：CART 找的是<strong>切分后加权基尼指数 $\Gini(D, A) = \frac{|D_1|}{|D|}\Gini(D_1) + \frac{|D_2|}{|D|}\Gini(D_2)$ 最小</strong>的特征与切分点！</p>
+              <p><strong>顺手秒杀期末判断题 #3</strong>：“使用基尼指数作为划分标准时，可能存在某节点的基尼指数为负值” → <strong>绝对错误 ✗！</strong>因为每个概率 $p_k \in [0, 1]$ 都有 $p_k^2 \le p_k$，求和 $\sum p_k^2 \le \sum p_k = 1$，因此 $\Gini(D) = 1 - \sum p_k^2 \ge 0$ <strong>永远不可能为负</strong>！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec08/p023.png" alt="贷款数据集 CART 基尼指数全部特征逐项手算板书" loading="lazy">
+              <figcaption><strong>图 7：课堂板书（CART 完整手算）——把贷款数据 4 个特征的所有二切分点基尼指数全部算完，最小者 $A_3=Y$（$0.27$）胜出！</strong> <span class="src">P21</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 7：手把手核对 CART 二叉切分的每一行数字！）</div>
+              <ol>
+                <li><strong>看红色部分：按特征 $A_1$（年龄）取 $A_1 = 1$（“是青年” vs “不是青年”）切分</strong>：
+                  <ul>
+                    <li>“是青年”有 $5$ 人（黄色荧光笔标出：2 是 3 否，$p=\frac{2}{5}$），代入二分类公式 $2p - 2p^2$：$\Gini(D_1) = 2\cdot\frac{2}{5} - 2\bigl(\frac{2}{5}\bigr)^2 = \frac{4}{5} - \frac{8}{25} = 0.48$；</li>
+                    <li>“不是青年”（中年+老年，绿色荧光笔标出）共 $10$ 人（7 是 3 否，$p=\frac{7}{10}$）：$\Gini(D_2) = 2\cdot\frac{7}{10} - 2\bigl(\frac{7}{10}\bigr)^2 = 1.4 - 0.98 = 0.42$；</li>
+                    <li>加权平均：$\Gini(D, A_1=1) = \frac{5}{15}\times 0.48 + \frac{10}{15}\times 0.42 = 0.16 + 0.28 = \mathbf{0.44}$！</li>
+                  </ul>
+                </li>
+                <li><strong>看蓝笔与黑红汇总的全部候选切分点</strong>（每个特征的每个取值都要试一遍“等于它 vs 不等于它”）：
+                  <ul>
+                    <li>年龄 $A_1$：$=1$（青年）得 $0.44$；$=2$（中年）得 $0.48$；$=3$（老年）得 $0.44$；</li>
+                    <li>有工作 $A_2$：$=Y$（有工作 5 人全“是”，无工作 10 人 4 是 6 否）得 $\frac{5}{15}(0) + \frac{10}{15}(2\times 0.4\times 0.6) = \mathbf{0.32}$；</li>
+                    <li><strong>有自己的房子 $A_3$</strong>：$=Y$（有房 6 人全“是” $\Gini=0$，无房 9 人 3 是 6 否 $\Gini=2\times\frac{1}{3}\times\frac{2}{3}=\frac{4}{9}$）得 $\frac{6}{15}(0) + \frac{9}{15}\cdot\frac{4}{9} = \frac{4}{15} \approx \mathbf{0.27}$ <strong>（红大勾 ✓，全场最小！）</strong>；</li>
+                    <li>信贷情况 $A_4$（红笔底部三行）：$=1$（一般）得 $0.36$；$=2$（好）得 $0.47$；$=3$（非常好）得 $0.32$。</li>
+                  </ul>
+                </li>
+                <li><strong>结论</strong>：CART 选出的根节点与最终树结构和 ID3 完全一致（右下角红圈标出了叶节点与继续分裂的内部节点“有工作”）。如果是<strong>连续数值特征</strong>（如收入、身高），CART 会把样本按该特征排序，遍历所有相邻两值的中点作为阈值 $x \le s$ 找最小加权 Gini！</li>
+              </ol>
+            </div>
+
+            <!-- ==================== PART 3 ==================== -->
+            <div class="part-label">PART 3 · 集成学习：三个臭皮匠为什么能顶个诸葛亮？</div>
+            <h2>8.3 Bootstrap、Bagging、随机森林、Boosting 与分类器大阅兵 <span class="src">P24–41</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：单棵树太容易“偏激”，不如找 100 个专家一起投票！</div>
+              <p>单棵深度决策树有一个致命弱点：<strong>极不稳定（高方差）</strong>——训练集里哪怕随便改动两三条数据，长出来的树可能从根节点开始就面目全非！</p>
+              <p><strong>集成学习（Ensemble Learning）</strong>的思路非常生活化：与其押宝一个容易情绪化的专家，不如请 $m$ 个专家一起做判断，分类时<strong>少数服从多数（投票）</strong>、回归时<strong>取平均值</strong>！</p>
+              <p><strong>但有两个硬前提</strong>（缺一不可！）：① 每个专家本身不能比瞎猜还差（二分类错误率 $p &lt; 0.5$）；② <strong>专家之间不能全是一个模子刻出来的（必须有“多样性 / 低相关性”）</strong>！假如请了 100 个完全复制粘贴的专家，错题大家一起错，投票毫无意义；但如果 100 个专家各自独立犯错（每人错误率 $0.3$），半数以上同时犯错的概率只有 $0.00001$（注：原课件 P30–31 用 Hoeffding 不等式证明错误率指数下降 $\le \exp(-\frac{1}{2}m(1-2p)^2)$ 标为 <span class="supp-badge">Supplement · 期末不考</span>，只做直觉了解即可！）。</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec08/p032.png" alt="Bootstrap 有放回自助重采样原理与拔靴带插图" loading="lazy">
+              <figcaption><strong>图 8：Bootstrap（拔靴带自助法）——手头只有一份训练集，如何“无中生有”造出多份有差异的数据集？</strong> <span class="src">P29</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写标注精讲（图 8：读懂 Bootstrap 有放回抽样与 63.2% 定律！）</div>
+              <ol>
+                <li><strong>看老师手写红字 <code>with / without replacement</code> 与黄底“有放回”</strong>：如果手头只有 $N$ 条样本，想要造出 $m$ 份大小仍为 $N$、但彼此互不相同的训练集，绝不能“无放回抽样”（那样抽完 $N$ 个永远是原封不动的同一份数据！）。Bootstrap 的秘诀是<strong>有放回地随机抽 $N$ 次（Sampling with replacement）</strong>！</li>
+                <li><strong>看左下角 7 样本实例（红圈与红线）</strong>：原训练集是 <code>1, 2, 3, 4, 5, 6, 7</code>；第一轮有放回抽 7 次得到 <code>2, 2, 1, 3, 7, 2, 4</code>（老师特意红圈了重复出现的 <code>2, 2</code>——注意 <code>5, 6</code> 根本没被抽中！）；第二轮得到 <code>7, 3, 2, 1, 1, 7, 7</code>。于是每个基分类器 $C_1, C_2, \dots, C_m$（右上角红圈）看到的训练集都不一样，最后一起 <code>Voting</code> 投票产出最终结果 $P_f$！</li>
+                <li><strong>必考数学推导：Bootstrap 63.2% 定律（HW2 Problem 5a！）</strong>：
+                  对某个特定样本 $x_i$，单次抽样恰好<strong>没抽中它</strong>的概率是 $1 - \frac{1}{N}$；独立有放回抽 $N$ 次，它<strong>一次都没被抽中</strong>的概率是：
+                  $$P(x_i \text{ 未被抽中}) = \left(1 - \frac{1}{N}\right)^N \xrightarrow{N \to \infty} \frac{1}{e} \approx \mathbf{36.8\%}!$$
+                  因此，每一份 Bootstrap 训练集里平均只包含约 <strong>$1 - 1/e \approx 63.2\%$</strong> 的不重复原样本；剩下的约 <strong>$36.8\%$</strong> 没被抽中的样本叫<strong>袋外数据（Out-Of-Bag, OOB）</strong>，甚至可以直接拿来做免费验证集！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec08/p034.png" alt="Bagging 并行集成算法伪代码与结构图" loading="lazy">
+              <figcaption><strong>图 9：Bagging（Bootstrap Aggregating）——先用 Bootstrap 造 $T$ 份数据并行训 $T$ 个模型，再投票/平均聚合！</strong> <span class="src">P31</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 9）：</strong>看老师用绿荧光笔划出的名字由来：<strong>B</strong>ootstrap + <strong>Agg</strong>regat<strong>ing</strong> = <strong>Bagging</strong>！右上角伪代码干净到只有 3 行：循环 $T$ 轮，每轮做一次 Bootstrap 重采样 $\mathcal{D}_{bs}$ 训练基学习器 $h_t$，最后用绿荧光笔标出的多数投票公式 $H(x) = \argmax_{y\in\mathcal{Y}} \sum_{t=1}^T \mathbb{I}(h_t(x)=y)$ 输出得票最多的类别（回归问题则取算术平均 $\frac{1}{T}\sum h_t(x)$）。因为 $T$ 个模型彼此独立、互不等待，Bagging 可以<strong>完美并行训练</strong>，核心威力是<strong>大幅降低高方差模型（如深层决策树）的方差</strong>！
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec08/p036.png" alt="Random Forest 课堂在线交互演示链接页（MLU-Explain）" loading="lazy">
+              <figcaption><strong>图 10：原课件课堂演示页——随机森林（Random Forest）推荐可视化互动网站 <code>mlu-explain.github.io/random-forest/</code></strong> <span class="src">P33</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 10，为什么有了 Bagging 还要发明“随机森林”？）：</strong>这是老师课堂现场打开 MLU-Explain 互动网页演示随机森林的课件页。思考一个深刻的问题：在纯 Bagging 决策树里，假设某个特征（比如“有自己的房子”）超级强，那么就算做了 Bootstrap 采样，几乎<strong>每一棵树</strong>在根节点还是会不约而同选“有自己的房子”！结果所有树长得非常像（<strong>树与树之间的相关性 $\rho$ 依然很高</strong>），降方差的效果卡在了瓶颈！
+              <p><strong>随机森林（Random Forest）的画龙点睛之笔</strong> = <strong>Bagging（样本随机采样）+ 节点分裂时“特征随机采样”</strong>！每当一棵树要切分节点时，不让它看全部 $d$ 个特征，而是强行只随机抽 $k$ 个候选特征（分类常取 $k = \sqrt{d}$）让它从中选最优！这样一来，强特征有时被藏起来了，其他特征得以挑大梁，树与树变得“和而不同”，相关性 $\rho$ 骤降，整体泛化性能大跃升！</p>
+            </div>
+
+            <div class="supp-block" data-title="Hoeffding 指数级下降证明 &amp; Boosting 家族（AdaBoost / GBDT / XGBoost）" data-src="原课件 P30–31, P37–40 (Supplement / Supplementary)">
+              <p>原课件中 <strong>P30–31（投票错误率指数下降的 Hoeffding 证明）</strong>与 <strong>P37–40（Boosting 串行集成：AdaBoost、Gradient Boosting、XGBoost）</strong>均明确标为 <code>Supplement / Supplementary</code>，期末不考，仅作知识拼图对照了解：</p>
+              <table>
+                <thead>
+                  <tr><th>维度</th><th>Bagging / 随机森林（正文必考）</th><th>Boosting（AdaBoost / GBDT / XGBoost · Supplementary）</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td><strong>训练方式</strong></td><td><strong>并行（Parallel）</strong>：各棵树互相独立，同时训练</td><td><strong>串行（Sequential）</strong>：后一棵树专门盯着前一棵树的错题/残差去学</td></tr>
+                  <tr><td><strong>基学习器选择</strong></td><td>通常用<strong>深树</strong>（低偏差、高方差）</td><td>通常用<strong>浅树/树桩</strong>（高偏差、低方差的弱学习器）</td></tr>
+                  <tr><td><strong>核心优化目标</strong></td><td>主攻<strong>降低方差（Variance ↓）</strong>，防过拟合</td><td>主攻<strong>降低偏差（Bias ↓）</strong>，逐轮把拟合能力拔高</td></tr>
+                  <tr><td><strong>抗过拟合风险</strong></td><td>增加树数量 $m$ 几乎不会导致过拟合</td><td>迭代轮数太多或树太深时容易过拟合，需调学习率/正则化</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec08/p041.png" alt="四大经典分类器在月牙形非线性数据集上的决策边界与测试准确率对比" loading="lazy">
+              <figcaption><strong>图 11：前半学期分类算法“大阅兵”——Logistic 回归、线性 SVM、决策树与随机森林在同一非线性数据上的决策边界与测试集准确率</strong> <span class="src">P38</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 11，一眼看透所有分类器的“几何性格”）：</strong>观察这四张在双月牙（Two-Moons）非线性数据集上的测试结果：
+              <ul>
+                <li><strong>左上（Logistic Regression, Test Acc = <code>0.850</code>）与右上（Linear SVM, Test Acc = <code>0.842</code>）</strong>：两者都是线性分类器，背景色带全是一排笔直的平行线！面对弯弯绕绕的月牙形数据，直线根本拐不过弯，存在明显<strong>欠拟合（高偏差）</strong>。</li>
+                <li><strong>左下（Decision Tree, Test Acc = <code>0.892</code>）</strong>：一棵单决策树把平面切成了横平竖直的矩形方格（<strong>轴平行边界</strong>，因为每次只问单个特征 $x_1 \le s$ 或 $x_2 \le s$），能贴合月牙弯曲，准确率跃升到 89.2%，但局部边界棱角生硬，容易为了迎合个别噪点硬抠出细长条。</li>
+                <li><strong>右下（Random Forest, Test Acc = <code>0.925</code>，全场冠军！）</strong>：多棵随机决策树投票平均后，原本锯齿状的方格边界变得柔和且过渡自然（色块出现半透明概率渐变区），既保留了非线性拟合能力又压低了方差，测试准确率冲到最高的 <strong>92.5%</strong>！</li>
+              </ul>
+            </div>
+
+            <!-- ==================== PART 4 ==================== -->
+            <div class="part-label">PART 4 · 统计学习理论：Bias–Variance 分解完整板书证明</div>
+            <h2>8.4 偏差–方差分解、打靶 U-Curve 与集成相关性方差定理 <span class="src">P39–57</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：为什么“训练考 100 分，期末只考 60 分”？——用射箭打靶秒懂 Bias 与 Variance！</div>
+              <p>假设真实世界里存在一个上帝视角的函数 $f^*(x)$，但现实观测总是带有一点无法消除的随机干扰噪声 $\varepsilon$（例如测体重时的秤的微小抖动，均值 $\E[\varepsilon]=0$、方差 $\Var(\varepsilon)=\sigma^2$），所以我们看到的标签是 $y = f^*(x) + \varepsilon$。</p>
+              <p>现在你每次随机抽一份训练集 $\mathcal{D}$，就训出一个模型 $f_{\mathcal{D}}(x)$——就像每次射出一支箭。如果你重复抽样射很多箭，你的平均落点记作 $\mu(x) = \E_{\mathcal{D}}[f_{\mathcal{D}}(x)]$。你的预测为什么会偏离真实标签 $y$？数学证明，总误差严丝合缝地拆成<strong>三笔账</strong>：</p>
+              <ol>
+                <li><strong>偏差平方 $\text{Bias}^2 = \bigl(f^*(x) - \mu(x)\bigr)^2$</strong>：你的<strong>平均落点</strong>离靶心 $f^*(x)$ 有多远？（瞄准镜歪了 = 模型太简单、<strong>欠拟合</strong>！）</li>
+                <li><strong>方差 $\text{Variance} = \E_{\mathcal{D}}\bigl[(\mu(x) - f_{\mathcal{D}}(x))^2\bigr]$</strong>：换一份训练集，你的箭落点东一箭西一箭散得有多开？（手抖得太厉害 = 模型太复杂太敏感、<strong>过拟合</strong>！）</li>
+                <li><strong>不可约噪声 $\sigma^2$</strong>：靶子自己在风里晃！哪怕上帝亲自建模（$f_{\mathcal{D}} \equiv f^*$），这笔误差也永远消不掉！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec08/p050.png" alt="Bias-Variance 分解证明第一步剥离随机噪声的课堂板书" loading="lazy">
+              <figcaption><strong>图 12：课堂板书（证明第 1 页）——代入 $y = f^*(x) + \varepsilon$，利用噪声独立性与零均值消去交叉项，分离出 $\sigma^2$！</strong> <span class="src">P46 上</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 12：第一步——把不可约噪声 $\sigma^2$ 剥离出来）</div>
+              <ol>
+                <li><strong>先看右上角蓝框与红框（三条核心前提，缺一不可！）</strong>：
+                  <ul>
+                    <li>数据生成机制：$y = f^*(x) + \varepsilon$；</li>
+                    <li>噪声均值为零且与训练集 $\mathcal{D}$ 相互独立（黄底 + 红字 <code>indep.</code>）：$\E[\varepsilon] = 0$；</li>
+                    <li>红星重点标出：$\E[\varepsilon^2] = \Var(\varepsilon) + (\E[\varepsilon])^2 = \Var(\varepsilon) + 0 = \sigma^2$！</li>
+                  </ul>
+                </li>
+                <li><strong>第 1–3 行红蓝笔（展开完全平方）</strong>：对固定测试点 $x$，期望平方测试风险 $R(f) = \E_{\mathcal{D},\varepsilon}\bigl[(y - f_{\mathcal{D}}(x))^2\bigr]$，把 $y = f^*(x) + \varepsilon$ 代进去，凑成 $\bigl[(f^*(x) - f_{\mathcal{D}}(x)) + \varepsilon\bigr]^2$ 再按 $(A+B)^2 = A^2 + 2AB + B^2$ 展开：
+                  $$R(f) = \E_{\mathcal{D},\varepsilon}\Bigl[\bigl(f^*(x) - f_{\mathcal{D}}(x)\bigr)^2 + 2\varepsilon\cdot\bigl(f^*(x) - f_{\mathcal{D}}(x)\bigr) + \varepsilon^2\Bigr].$$</li>
+                <li><strong>第 4–5 行黑笔（消掉中间交叉项！看右下角独立性定理）</strong>：
+                  因为测试集的新噪声 $\varepsilon$ 与训练集 $\mathcal{D}$（从而与 $f_{\mathcal{D}}$）<strong>相互独立</strong>，满足右下角公式 $\E[X\cdot Y] = (\E[X])(\E[Y])$！因此中间项直接拆成：
+                  $$2\underbrace{\E[\varepsilon]}_{= 0 \text{（黄底！）}} \cdot \E_{\mathcal{D}}\bigl[f^*(x) - f_{\mathcal{D}}(x)\bigr] = 0 \quad (\text{整项被老师用黑斜线霸气划掉！}).$$
+                  而最后一项 $\E[\varepsilon^2]$ 正好就是红圈指向的 <strong>$\sigma^2$</strong>！于是剩下：
+                  $$R(f) = \E_{\mathcal{D}}\bigl[(f^*(x) - f_{\mathcal{D}}(x))^2\bigr] + \sigma^2.$$</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec08/p051.png" alt="Bias-Variance 分解证明第二步加减平均预测 mu 导出 Bias 平方与 Variance 的课堂板书" loading="lazy">
+              <figcaption><strong>图 13：课堂板书（证明第 2 页）——神来之笔“减一个 $\mu$ 再加一个 $\mu$”，三行导出 $R(f) = \text{Bias}^2 + \text{Variance} + \sigma^2$！</strong> <span class="src">P46 下</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 13：第二步——把剩余项劈成 $\text{Bias}^2 + \text{Variance}$！）</div>
+              <ol>
+                <li><strong>先看右上角黑框定义</strong>：记模型在不同训练集上的平均预测为 $\mu(x) := \E_{\mathcal{D}}[f_{\mathcal{D}}(x)]$（注意：求完期望后，$\mu(x)$ 和真实函数 $f^*(x)$ 一样，都是<strong>确定性常数</strong>，不再随 $\mathcal{D}$ 随机变化！）。</li>
+                <li><strong>第 1–2 行蓝笔（“减 $\mu$ 再加 $\mu$”恒等变形 + 展开完全平方）</strong>：
+                  $$\E_{\mathcal{D}}\bigl[(f^* - f_{\mathcal{D}})^2\bigr] = \E_{\mathcal{D}}\bigl[((f^* - \mu) + (\mu - f_{\mathcal{D}}))^2\bigr] = \E_{\mathcal{D}}\Bigl[\underbrace{(f^* - \mu)^2}_{\text{黄底：常数！}} + 2(f^* - \mu)(\mu - f_{\mathcal{D}}) + \underbrace{(\mu - f_{\mathcal{D}})^2}_{\text{波浪线}}\Bigr].$$</li>
+                <li><strong>第 3 行（为什么交叉项又被红笔划掉归零了？）</strong>：
+                  把确定性常数 $2(f^* - \mu)$ 提到期望号 $\E_{\mathcal{D}}$ 外面，里面只剩黄色高亮的：
+                  $$\E_{\mathcal{D}}[\mu - f_{\mathcal{D}}] = \mu - \E_{\mathcal{D}}[f_{\mathcal{D}}] = \mu - \mu = \mathbf{0}!$$
+                  所以整个中间交叉项瞬间归零，被红笔划掉！</li>
+                <li><strong>第 4–5 行（定格最终神级定理！注意底部老师红笔订正）</strong>：常数 $(f^*-\mu)^2$ 的期望就是它自己，即 $\text{Bias}^2$；$\E_{\mathcal{D}}[(\mu(x) - f_{\mathcal{D}}(x))^2]$ 恰好是随机变量 $f_{\mathcal{D}}(x)$ 的<strong>方差定义</strong>！再加上刚才剥离出的噪声方差（老师在最右下角特意把顺手写成的 $\varepsilon^2$ 用红笔划掉、严谨订正为 $\sigma^2$！），大功告成：
+                  $$R(f) = \underbrace{\bigl(f^*(x) - \mu(x)\bigr)^2}_{\text{Bias}^2} + \underbrace{\E_{\mathcal{D}}\bigl[(\mu(x) - f_{\mathcal{D}}(x))^2\bigr]}_{\text{Variance}} + \sigma^2.$$</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec08/p055.png" alt="打靶图四种偏差方差组合与经典模型复杂度 U-Curve 权衡曲线" loading="lazy">
+              <figcaption><strong>图 14：左图四靶面直观分辨高低偏差/方差；右图经典统计学习 U-Curve——随模型复杂度增大，总测试风险呈 U 型！</strong> <span class="src">P49</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 14，期末选择题 #4 核心依据！）：</strong>
+              <ul>
+                <li><strong>左图四个靶子</strong>：<strong>(a) 低偏差、低方差</strong>（箭全扎在红心，梦寐以求）；<strong>(b) 高偏差、低方差</strong>（箭扎得很紧但全偏在右上角，典型欠拟合，比如用直线拟合弯曲曲线）；<strong>(c) 低偏差、高方差</strong>（平均在红心但散得到处都是，典型过拟合，如单棵极深决策树——此时用 Bagging/随机森林把它们取平均就能把落点拉回正中心！）；<strong>(d) 高偏差、高方差</strong>（又偏又散，最糟糕）。</li>
+                <li><strong>右图经典 U-Curve</strong>：横轴是<strong>模型复杂度</strong>（如多项式阶数、决策树深度、或正则化系数 $\alpha$ 的倒数）。模型太简单时蓝线 $\text{Bias}^2$ 极高（欠拟合）；太复杂时红线 $\text{Variance}$ 飙升（过拟合）；总测试误差黑线 $\mathcal{R}(f)$ 在中间“最优模型”处取到谷底！</li>
+                <li><strong>秒杀期末选择题 #4</strong>：如果<strong>固定模型参数量</strong>，但不断<strong>增加训练样本量 $N$</strong>，会发生什么？数据越多，每次抽样训出的模型越稳，<strong>方差减小、泛化差距（训练误差与测试误差之差）缩小</strong> → <strong>选 C！</strong>（至于现代过参数化深度神经网络如何突破经典 U-Curve、在右侧再次下降形成“双下降 Double Descent”，将在第 12 讲揭晓！）</li>
+              </ul>
+            </div>
+
+            <div class="supp-block" data-title="大数定律泛化误差极限 &amp; Application in Bagging（相关性方差公式推导）" data-src="原课件 P48, P56–59 (Supplement / Supplementary)">
+              <p><em>说明：原课件 <strong>P48（大数定律 $\lim_{N\to\infty}|R(f)-R_{\mathcal D}^{\text{emp}}(f)|=0$）</strong>与 <strong>P56–59（Application in Bagging 相关性方差推导）</strong>均标注为 <code>(Supplement)</code>，期末考试不在范围（虽然作业 HW2 Bonus 2 练过该公式，考前若时间紧可放心折叠跳过）。</em></p>
+              <p>设 $m$ 个同分布的基模型预测值为 $F_1, \dots, F_m$，每个模型的期望都是 $\mu$、方差都是 $\sigma^2$，任意两个不同模型 $F_i, F_j\;(i \ne j)$ 之间的相关系数为 $\rho$（即协方差 $\Cov(F_i, F_j) = \rho\sigma^2$）。</p>
+              <p>现在把它们取平均做集成预测 $\bar{F}_m = \frac{1}{m}\sum_{j=1}^m F_j$。首先，$\E[\bar{F}_m] = \frac{1}{m}\cdot m\mu = \mu$（<strong>Bagging 不改变期望，所以偏差不变</strong>）。再算集成方差（利用方差展开规则 $\Var(\sum F_j) = \sum \Var(F_j) + \sum_{i\ne j} \Cov(F_i, F_j)$，共有 $m$ 个对角方差项和 $m(m-1)$ 个非对角协方差项）：</p>
+              $$\Var(\bar{F}_m) = \frac{1}{m^2}\Bigl[m\cdot\sigma^2 + m(m-1)\cdot\rho\sigma^2\Bigr] = \frac{\sigma^2 + (m-1)\rho\sigma^2}{m} = \rho\sigma^2 + \frac{1-\rho}{m}\sigma^2.$$
+              <p><strong>代一组具体数字感受一下（HW2 Bonus 2 原题！）</strong>：设单树方差 $\sigma^2 = 9$、树间相关性 $\rho = \frac{1}{3}$：</p>
+              <ul>
+                <li>集成方差为 $\Var(\bar{F}_m) = \frac{1}{3}\times 9 + \frac{2/3}{m}\times 9 = 3 + \frac{6}{m}$。</li>
+                <li>当 $m = 6$ 棵树时，方差 $= 3 + 1 = 4$；但就算你丧心病狂地种 <strong>$m = 1,000,000$ 棵树</strong>，第二项 $\frac{6}{m} \to 0$，总方差也永远被<strong>死死卡在天花板底线 $\rho\sigma^2 = 3$</strong>，<strong>绝不可能降到 $2$ 以下！</strong></li>
+                <li><strong>唯一突破底线的方法</strong>：靠随机森林的<strong>特征随机子集</strong>把相关性 $\rho$ 压低！但也要注意权衡（Trade-off）：如果每次允许候选的特征数 $k$ 设得太小（比如只随机给 1 个特征），虽然 $\rho$ 降得很低，但每棵单树都会变“笨”、导致单个模型的<strong>偏差（Bias）明显上升</strong>！</li>
+              </ul>
+            </div>
+
+            <!-- ==================== INTERACTIVE WIDGET ==================== -->
+            <div class="widget" data-widget="tree-slt-lab">
+              <div class="widget-h"><span class="badge">交互演示</span><span>纯度曲线（Entropy vs Gini）&amp; 随机森林相关性 $\rho$ 方差衰减台</span></div>
+              <div class="widget-b">
+                <p class="widget-note">拖动 $\rho, \sigma^2, m$ 亲手检验 HW2 Bonus 2（$\sigma^2=9, \rho=0.33$ 时极限方差 $\rho\sigma^2=3$，靠加树永远压不到 2 以下！）；切换标签可对比二元信息熵与 Gini 指数曲线形态。</p>
+                <div class="ctrl">
+                  <div class="seg" id="sltModeSeg">
+                    <button type="button" class="active" data-mode="rf">随机森林 $\rho$-方差衰减</button>
+                    <button type="button" data-mode="impurity">Entropy vs Gini 纯度曲线</button>
+                  </div>
+                </div>
+                <div class="ctrl" id="rfCtrls">
+                  <label>相关性 $\rho$: <strong id="rfRhoVal">0.33</strong> <input id="rfRho" type="range" min="0" max="1" step="0.01" value="0.33"></label>
+                  <label>单树方差 $\sigma^2$: <strong id="rfSigVal">9</strong> <input id="rfSig" type="range" min="1" max="16" step="1" value="9"></label>
+                  <label>树数量 $m$: <strong id="rfMVal">6</strong> <input id="rfM" type="range" min="1" max="50" step="1" value="6"></label>
+                </div>
+                <canvas id="sltCanvas" width="660" height="260"></canvas>
+                <div class="stats" id="sltStats"></div>
+              </div>
+            </div>
+
+            <!-- ==================== SELF-CHECK QA ==================== -->
+            <div class="qa hidden">
+              <div class="q">HW2 Problem 5b（手算必考）：三个二分类器各自的错误率都是 $0.2$，采用多数投票（至少 2 个错则投票错），求：① 三者出错相互独立、② 三者出错完全相同 两种情况下的投票错误率。<span class="src">P26, HW2 P5b</span></div>
+              <div class="a"><div class="a-body">
+                <p>① <strong>相互独立</strong>：服从二项分布 $B(3, 0.2)$。恰好 2 个错的概率为 $\binom{3}{2}(0.2)^2(0.8) = 3 \times 0.04 \times 0.8 = 0.096$；3 个全错的概率为 $\binom{3}{3}(0.2)^3 = 0.008$。相加得总错误率 $= 0.096 + 0.008 = \mathbf{0.104}$（错误率直接近乎腰斩！）。</p>
+                <p>② <strong>完全相同</strong>：三个分类器永远在完全一样的样本上同时犯错，投票错误率依然是 <strong>$0.200$</strong>，毫无提升！再次证明集成学习既要基学习器够准，更要彼此具备多样性（低相关性）。</p>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">零基础自测：如果某数据集有 $N = 1000$ 条样本，做一次标准 Bootstrap 采样后，大约有多少条原样本根本没进训练集？如果把这批样本拿来当测试评估集，这种方法叫什么？<span class="src">P29</span></div>
+              <div class="a"><div class="a-body">
+                <p>约有 $1000 \times (1 - 1/1000)^{1000} \approx 1000 \times e^{-1} \approx \mathbf{368}$ 条原样本从未被抽中（约 $36.8\%$），它们称为<strong>袋外样本（Out-Of-Bag, OOB）</strong>；直接拿每棵树没见过的 OOB 样本来估算泛化误差，叫做<strong>袋外估计（OOB Estimation）</strong>，省去了专门划分验证集的成本！</p>
+              </div></div>
+            </div>
+
+            <h2>★ 本讲速记</h2>
+            <div class="recap">
+              <div class="card">
+                <h4>决策树与集成学习铁律</h4>
+                <p>ID3 信息增益偏好高基数特征（怕 ID 列），C4.5 除固有值 $\text{IV}(A)$ 惩罚，CART 二叉切分且 $\Gini(D)=1-\sum p_k^2 \ge 0$ <strong>永不为负</strong>；<br>Bootstrap 约 63.2% 入袋、36.8% 袋外（OOB）；Bagging/RF 并行降方差（特征随机降 $\rho$），Boosting/XGBoost 串行降偏差。</p>
+              </div>
+              <div class="card">
+                <h4>统计学习三大核心公式</h4>
+                <p>① $R(f)=\text{Bias}^2+\Var+\sigma^2$（减 $\mu$ 加 $\mu$ 两步证）；<br>② $\Var(\bar{F}_m)=\rho\sigma^2+\frac{1-\rho}{m}\sigma^2$（$m\to\infty$ 卡死在 $\rho\sigma^2$）；<br>③ 固定参数量增大样本量 $N \implies$ 方差减小、泛化差距缩小。</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,416 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>12 神经网络训练技巧、CV 与 CNN · 人工智能讲义</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/mathjax-config.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <script src="../assets/nav-data.js"></script>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/app.js"></script>
+  <script defer src="../assets/widgets.js"></script>
+</head>
+<body>
+  <div class="VPDocLayout">
+    <main class="VPDocMain">
+      <div class="VPDocContainer">
+        <div class="content-container">
+          <article class="vp-doc">
+            <div class="lec-kicker">ARTIFICIAL INTELLIGENCE · LECTURE 12</div>
+            <h1>神经网络训练技巧、计算机视觉与 CNN（零基础详讲版）</h1>
+            <p class="lead">
+              本讲是期末样卷<strong>分值占比最高的单讲</strong>（直接命中 2 道选择、2 道判断与 2 道高分大题 #2 和 #6！）。如果你刚学完第 10–11 讲的 MLP 和反向传播，可能会疑惑：“明明有了梯度下降，为什么真正去训一个几十层的网络还是经常训崩、过拟合、或者参数量爆炸？”本讲将用最直白的生活类比，配齐<strong>全部 17 张满宽高清原课件与课堂红蓝笔手写板书</strong>，逐行拆解驯服深层网络的四大工程法宝（权重初始化、Weight Decay 与 AdamW、Dropout、BatchNorm 与双下降），再带你从零亲手滑过一张像素矩阵，彻底吃透<strong>卷积神经网络（CNN）</strong>的边缘检测、特征图维度与参数量零出错算术体系。
+            </p>
+            <div class="chips">
+              <span class="chip">来源：Lec12-FA26-NN-CNN-CV Annotated.pdf（77 页）</span>
+              <span class="chip">收录全部 17 张满宽高清原图与板书逐行翻译</span>
+              <span class="chip">1 个交互演示</span>
+              <span class="chip">零基础精读约 65 分钟</span>
+            </div>
+            <div class="ctrl">
+              <button class="btn" id="toggleAllQA" type="button">展开全部答案</button>
+              <span class="ctrl-legend">关联 <strong>期末选择 #7, #8 · 判断 #5, #7 · 期末大题 #2, #6</strong> · 点击任意大图可进一步全屏放大</span>
+            </div>
+
+            <p><strong>本讲结构</strong> <span class="src">P4–77</span>：① 权重初始化：为什么随便设初值会梯度爆炸/消失？Xavier/He 方差守恒板书推导 → ② 正则化与训练：Weight Decay 与 $\ell_2$ 等价性板书证明（期末大题 #2）、AdamW 为何不等价（期末判断 #5）、Dropout 隐式集成与 BatchNorm → ③ PyTorch FNN 参数手算板书（897 参数）与颠覆经典的“双下降” → ④ 计算机视觉与 CNN：RGB 三维张量、Padding/Stride、垂直边缘卷积核逐格手算（期末选择 #7）、特征图尺寸与参数量公式（期末选择 #8、判断 #7、大题 #6）、LeNet/Pooling 与 VGG 分层特征可视化。</p>
+
+            <!-- ==================== PART 1 ==================== -->
+            <div class="part-label">PART 1 · 深度神经网络为什么难训？——权重初始化的数学秘密</div>
+            <h2>12.1 梯度爆炸、梯度消失与方差守恒推导（Xavier / He） <span class="src">P5–14</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：把深度神经网络想象成一场“20 人传话游戏”</div>
+              <p>假设有 20 个人排成一队玩传话游戏（对应 20 层神经网络）。如果每个人都习惯把听到的声音<strong>放大 1.5 倍</strong>再传给下一个人，传到第 20 个人时音量会变成 $1.5^{20} \approx 3325$ 倍——直接震破耳膜（这就是<strong>梯度/激活爆炸</strong>）；相反，如果每个人都把声音<strong>缩小到 0.5 倍</strong>再传，传到第 20 个人时音量只剩 $0.5^{20} \approx 0.00000095$——几乎彻底听不见（这就是<strong>梯度/激活消失</strong>）！</p>
+              <p>那能不能干脆把所有人的权重都设成同一个常数（比如全设为 $0$ 或全设为 $1$）呢？<strong>绝对不行！</strong>如果同一层里 100 个神经元的初始权重一模一样，它们收到相同的输入、算出相同的输出、反向传播收到的梯度也完全相同——结果训练一万步后，这 100 个神经元依然像克隆人一样一模一样，白白浪费了 99 个神经元！这叫<strong>权重对称性问题（Symmetry Problem）</strong>。因此，好的初始化必须满足两条铁律：① <strong>随机打破对称性</strong>；② <strong>控制随机数的方差大小，让信号每过一层“不放大也不缩小”</strong>！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec12/p006.png" alt="不同权重初始化对多层神经网络各层激活分布的影响" loading="lazy">
+              <figcaption><strong>图 1：不同方差初始化下，信号穿过深层网络后的激活分布对比——太大发散、太小归零、恰当方差各层稳如泰山</strong> <span class="src">P6</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 1）：</strong>这张实验图直观展示了权重初始化方差选错的惨烈后果：
+              <ul>
+                <li>如果初始权重标准差设得<strong>太小</strong>（比如 $0.01$），第一层激活值还在正常范围内，但到了第 3、4、5 层，所有神经元的输出全挤成一条贴近 $0$ 的细针，后续层几乎收不到有效信号；</li>
+                <li>如果设得<strong>太大</strong>（比如 $1.0$），激活值会被迅速推向 Sigmoid/Tanh 的左右两端极值（$-1$ 或 $+1$），进入导数为 $0$ 的饱和死区，反向传播彻底卡死；</li>
+                <li>只有选用专门按层宽缩放方差的 <strong>Xavier / He 初始化</strong>，从第 1 层到最后一层，激活值的分布始终饱满均匀，梯度得以畅通无阻地传回底层。</li>
+              </ul>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec12/p008.png" alt="Issue 1 梯度爆炸：初始权重全为 1.5I 导致指数级放大与震荡的课堂板书" loading="lazy">
+              <figcaption><strong>图 2：课堂板书（Issue 1：梯度爆炸）——当每层权重均为 $1.5I$ 时，输出与梯度随深度 $L$ 呈 $1.5^L$ 指数爆炸</strong> <span class="src">P8</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 2：Issue 1 梯度爆炸）</div>
+              <ol>
+                <li><strong>看设定（红波浪线标出）</strong>：老师取了一个极其好懂的 $L$ 层无激活线性网络，假设每一层的 $2\times 2$ 权重矩阵都初始化得偏大：$W^{(L-1)} = \dots = W^{(1)} = \begin{bmatrix}1.5 &amp; 0\\ 0 &amp; 1.5\end{bmatrix}$。</li>
+                <li><strong>看红笔前向计算</strong>：输入向量 $x$ 连续乘以 $L$ 个这样的对角矩阵，前向输出变成：
+                  $$\hat{y} = W^{(L)}W^{(L-1)}\cdots W^{(1)} x = \begin{pmatrix}1.5^L &amp; 0\\ 0 &amp; 1.5^L\end{pmatrix} x.$$
+                  老师在右侧写了大大的红字 <code>L ↑</code> 并把两个 $1.5^L$ 画圈标出：只要网络稍微深一点（例如 $L=50$），$1.5^{50} \approx 6.37\times 10^8$，数字直接冲破天际！</li>
+                <li><strong>看红笔损失与梯度</strong>：右上角写出平方损失 $L = \frac{1}{2}(\hat{y} - y)^2$，中间用链式法则写出梯度：
+                  $$\nabla L(w) = (\hat{y} - y) \cdot \frac{d\hat{y}}{dw}.$$
+                  由于前向 $\hat{y}$ 和导数 $\frac{d\hat{y}}{dw}$ 里都带着 $1.5^L$ 因子，权重梯度也会指数级爆炸！参数更新一步迈出十万八千里，在损失谷底剧烈来回横跳甚至变成 <code>NaN</code>——对应底部黄色荧光笔高亮关键词 <strong><code>oscillation</code>（剧烈震荡）</strong>！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec12/p009.png" alt="Issue 2 梯度消失：初始权重全为 0.5I 导致指数衰减的课堂板书" loading="lazy">
+              <figcaption><strong>图 3：课堂板书（Issue 2：梯度消失）——当每层权重均为 $0.5I$ 时，信号呈 $0.5^L \downarrow$ 指数枯竭</strong> <span class="src">P9</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 3：Issue 2 梯度消失）</div>
+              <ol>
+                <li><strong>看对偶设定</strong>：把图 2 的 $1.5$ 换成偏小的 $0.5$：$W^{(L-1)} = \dots = W^{(1)} = \begin{bmatrix}0.5 &amp; 0\\ 0 &amp; 0.5\end{bmatrix}$。</li>
+                <li><strong>看红笔计算</strong>：连乘 $L$ 层后，输出塌缩为：
+                  $$\hat{y} = \begin{pmatrix}0.5^L \downarrow &amp; 0\\ 0 &amp; 0.5^L \downarrow\end{pmatrix} x.$$
+                  随着深度 $L \uparrow$，两个对角元素后面老师都画了向下的红箭头 $\downarrow$——比如 $L=50$ 时 $0.5^{50} \approx 8.88\times 10^{-16}$，前向输出与反向梯度几乎同时变成绝对的 $0$！</li>
+                <li><strong>看底部黄色荧光笔高亮</strong>：梯度趋近于 $0$ 后，参数更新 $w_{t+1} = w_t - \alpha \cdot 0 \approx w_t$ 完全原地踏步，网络像睡着了一样毫无进展——即黄色高亮的 <strong><code>no progress</code>（停滞不前）</strong>。</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec12/p011.png" alt="权重初始化核心方差守恒推导课堂板书" loading="lazy">
+              <figcaption><strong>图 4：课堂板书——Xavier / He 初始化的底层数学推导：如何精准推导出 $\Var(W^{(l)}) = 1/m^{(l-1)}$！</strong> <span class="src">P11</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 4：方差守恒公式全推演）</div>
+              <p>这一页板书非常经典！老师用红蓝双色笔，只用高中概率论的方差公式，就推导出深度学习教科书上最著名的初始化法则：</p>
+              <ol>
+                <li><strong>明确核心目标（顶部蓝笔 + 黄色荧光笔高亮）</strong>：我们希望每一层输出激活值的方差和上一层基本保持一致，既不放大也不缩小：
+                  $$\Var\bigl(a^{(l)}\bigr) \approx \Var\bigl(a^{(l-1)}\bigr).$$</li>
+                <li><strong>看右上角红笔写的两个独立性假设</strong>：① <code>W^l indep.</code>（本层权重 $W^{(l)}$ 与上一层输入 $a^{(l-1)}$ 相互独立，且均值为 $0$）；② <code>element-wise indep.</code>（各输入分量与各权重元素之间两两独立同分布）。</li>
+                <li><strong>逐行追踪下方红框推导</strong>：设上一层共有 $m^{(l-1)}$ 个神经元，则本层单个输出 $a^{(l)} = \sum_{i=1}^{m^{(l-1)}} W_i^{(l)} a_i^{(l-1)}$（老师在右边红笔写了 $a^l = W^l \cdot a^{(l-1)}$）。对其两边取方差：
+                  <ul>
+                    <li><strong>第一步（独立变量之和的方差 = 方差之和）</strong>：
+                      $$\Var\bigl(a^{(l)}\bigr) = \Var\!\left(\sum_{i=1}^{m^{(l-1)}} W_i^{(l)} a_i^{(l-1)}\right) = \sum_{i=1}^{m^{(l-1)}} \Var\!\left[W_i^{(l)} a_i^{(l-1)}\right].$$</li>
+                    <li><strong>第二步（两个零均值独立变量乘积的方差 = 方差的乘积，见老师画的两个大红圈！）</strong>：利用概率论恒等式 $\Var(XY) = \Var(X)\Var(Y)$（当 $\E[X]=\E[Y]=0$ 且独立时），拆成：
+                      $$= \sum_{i=1}^{m^{(l-1)}} \Var\!\left[W_i^{(l)}\right] \Var\!\left[a_i^{(l-1)}\right].$$</li>
+                    <li><strong>第三步（同分布合并 $m^{(l-1)}$ 个相同项，见底部蓝色方框！）</strong>：
+                      $$= \underbrace{\boxed{m^{(l-1)} \Var\!\left[W^{(l)}\right]}}_{\text{老师蓝笔标出 } = 1!} \cdot \Var\!\left[a^{(l-1)}\right].$$</li>
+                  </ul>
+                </li>
+                <li><strong>得出黄金结论（顺着老师最下方那条长长的蓝色箭头看！）</strong>：要让最左边的 $\Var(a^{(l)})$ 等于最右边的 $\Var(a^{(l-1)})$，蓝色方框里的系数<strong>必须恰好等于 $1$</strong>！即：
+                  $$m^{(l-1)} \Var\!\left[W^{(l)}\right] = 1 \;\Longrightarrow\; \Var\!\left[W^{(l)}\right] = \frac{1}{m^{(l-1)}}.$$</li>
+              </ol>
+            </div>
+
+            <div class="box def">
+              <div class="box-h"><span class="tag">两大标准初始化公式</span><span>Xavier (Glorot) 初始化 vs He (Kaiming) 初始化</span><span class="src">P11–14</span></div>
+              <ul>
+                <li><strong>Xavier 初始化（适配 Sigmoid / Tanh）</strong>：前向传播要求 $\Var(W^{(l)}) = \frac{1}{m^{(l-1)}}$，反向传播梯度方差守恒要求 $\Var(W^{(l)}) = \frac{1}{m^{(l)}}$。折中取两者的调和平均：
+                  $$W^{(l)} \sim \mathcal{N}\!\left(0,\; \frac{2}{m^{(l-1)} + m^{(l)}}\right).$$</li>
+                <li><strong>He 初始化（适配 ReLU，现代 CNN / ResNet 默认首选！）</strong>：因为 ReLU 会把所有小于 $0$ 的负半轴全部砍成 $0$，相当于直接砍掉了一半方差！为了让方差保持不变，必须把权重方差<strong>乘以 $2$</strong>来补回来：
+                  $$W^{(l)} \sim \mathcal{N}\!\left(0,\; \frac{2}{m^{(l-1)}}\right).$$</li>
+              </ul>
+            </div>
+
+            <!-- ==================== PART 2 ==================== -->
+            <div class="part-label">PART 2 · 防止过拟合与加速收敛：WEIGHT DECAY / ADAMW、DROPOUT 与 BATCHNORM</div>
+            <h2>12.2 Weight Decay 与 $\ell_2$ 正则化的等价性边界（期末大题 #2 + 判断 #5） <span class="src">P16–20</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：什么是 Weight Decay（权重衰减）？</div>
+              <p>神经网络参数太多，很容易把训练数据里的噪声死记硬背下来（过拟合），表现出来的症状往往是<strong>某些权重变得极大</strong>。怎么办？一个极朴素的想法是：<strong>每走一步梯度下降，顺手给所有权重“打个 99 折”（比如乘以 $1-\beta = 0.99$），强行把它们往 $0$ 拉一拉</strong>，这就是 <strong>Weight Decay（权重衰减）</strong>：$w_{t+1} = (1-\beta)w_t - \alpha g_t$。</p>
+              <p>听起来是不是和第 05 讲的<strong>岭回归 / $\ell_2$ 正则化</strong>（在损失函数后面加惩罚项 $\frac{\lambda}{2}\|w\|_2^2$）很像？它们在 <strong>SGD 下是 100% 等价的</strong>，但换到 <strong>Adam 优化器下却分道扬镳</strong>！下面两张图（图 5 和图 6）直接覆盖了<strong>期末大题 #2（10 分）</strong>和<strong>期末判断题 #5</strong>，务必逐行吃透！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec12/p017.png" alt="Weight Decay 与 L2 正则化在 SGD 下等价性证明的课堂板书" loading="lazy">
+              <figcaption><strong>图 5：课堂板书——直接命中期末大题 #2！SGD 下 Weight Decay $\iff \ell_2$ 正则化（$\lambda = \beta/\alpha$）逐行手推</strong> <span class="src">P17</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 5：期末大题 #2 满分证明模板！）</div>
+              <ol>
+                <li><strong>看右上角公式与红星重点</strong>：Weight Decay 更新式为 $\theta_t \leftarrow (1-\beta)\theta_{t-1} - \alpha g_t$（老师用蓝圈圈出衰减率 $\beta$，并在左边用红五角星和黄荧光笔高亮：<strong>“使用 SGD 时，可以理解为 $\ell_2$-regularization”</strong>，紧接着第二条警告：<strong>“Adam 等变种算法并不等价”</strong>）。</li>
+                <li><strong>看左侧红笔（不带正则的原问题）</strong>：若最小化原损失 $\min_x f(x)$，普通 GD 更新为 $x_{t+1} = x_t - \alpha \nabla f(x_t)$。</li>
+                <li><strong>看右侧红框与蓝笔推导（加上 $\ell_2$ 正则项，记正则系数为 $\eta$ 或期末题中的 $\lambda$）</strong>：
+                  $$\min_x \; f(x) + \frac{\eta}{2}\|x\|_2^2.$$
+                  因为 $\nabla\!\left(\frac{\eta}{2}\|x\|_2^2\right) = \eta x$，对这个带惩罚的新目标执行步长为 $\alpha$ 的 GD/SGD，得到：
+                  $$x_{t+1} = x_t - \alpha\bigl(\nabla f(x_t) + \eta x_t\bigr) = (1 - \alpha\eta)x_t - \alpha \nabla f(x_t).$$</li>
+                <li><strong>看最底部红笔对照系数</strong>：把上式和 Weight Decay 的 $(1-\beta)x_t - \alpha \nabla f(x_t)$ 逐项对比，立得：
+                  $$\alpha\eta = \beta \;\Longleftrightarrow\; \mathbf{\eta = \frac{\beta}{\alpha}} \quad \text{（在期末大题 #2 中符号为 } \lambda = \frac{\beta}{\alpha}\text{）}!$$
+                  <span class="hl">考场提醒</span>：期末大题 #2 还问了 $G(w) = \frac{1}{N}\sum_{i=1}^N G_i(w)$ 中的单样本损失 $G_i(w)$ 是什么——把 $\frac{\lambda}{2}\|w\|_2^2$ 加到每个 $L_i(w)$ 里即可：$G_i(w) = L_i(w) + \frac{\beta}{2\alpha}\|w\|_2^2$！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec12/p019.png" alt="Adam-L2 与 AdamW 解耦权重衰减伪代码逐行对比" loading="lazy">
+              <figcaption><strong>图 6：Adam + L2 正则（蓝线）vs AdamW 解耦权重衰减（绿线）逐行算法对比（直接命中期末判断题 #5！）</strong> <span class="src">P19</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 6，彻底搞懂期末判断题 #5 为何选“错 ×”）：</strong>对比图中蓝字（传统 Adam + $\ell_2$）与绿字（现代默认 <strong>AdamW</strong>）：
+              <ol>
+                <li><strong>如果按老办法直接在损失里加 $\frac{\lambda}{2}\|w\|^2$（蓝字第 6 行）</strong>：梯度变成 $g_t \leftarrow \nabla f_t(\theta_{t-1}) + \lambda \theta_{t-1}$。接着 Adam 会把这个包含 $\lambda \theta_{t-1}$ 的梯度同时塞进一阶动量 $m_t$ 和<strong>自适应分母二阶矩 $v_t$</strong>里！结果在最后更新 $\theta_t$ 时，正则惩罚项也被除以了 $\sqrt{\hat{v}_t}$——<strong>梯度越大的权重，反而被惩罚得越轻</strong>，衰减力度被严重扭曲！</li>
+                <li><strong>AdamW 的绝妙改进（绿字第 12 行，Decoupled Weight Decay）</strong>：不再把 $\lambda \theta_{t-1}$ 混进梯度 $g_t$ 里，而是等 Adam 用纯数据梯度算完自适应步长后，在最后一步更新参数时<strong>单独减掉一份干净的权重衰减 $-\eta_t \lambda \theta_{t-1}$</strong>！</li>
+                <li><strong>直击期末判断题 #5</strong>：“PyTorch 中使用 AdamW 优化器并设置 <code>weight_decay=λ</code>，等价于在原损失函数上加 $\frac{\lambda}{2}\|w\|^2$ 再用不带 weight_decay 的 AdamW 训练” → <strong>绝对错误 ×</strong>！因为 AdamW 恰恰把权重衰减从原损失梯度与自适应分母里<strong>解耦</strong>了出来！</li>
+              </ol>
+            </div>
+
+            <h2>12.3 Dropout 与 Batch Normalization：训练态 vs 测试态铁律 <span class="src">P21–32</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：Dropout = “每次随机叫走一半员工，逼大家都能独当一面”</div>
+              <p>想象一个团队里有一位特别厉害的“学霸”神经元，平时每次做题全靠他扛，其他神经元都在摸鱼（这叫<strong>共适应 Co-adaptation</strong>，一旦考场题目变样，“学霸”失灵全队崩盘）。<strong>Dropout</strong> 的做法极其干脆：<strong>每次训练前向传播时，给每个隐藏神经元抛一枚硬币，以概率 $p$（如 $0.5$）临时把它“关机清零”</strong>！这样一来，剩下的神经元被迫独立学会提炼有用特征，而且 $n$ 个神经元每次随机抽取不同子集，相当于同时训练了 $2^n$ 个不同小网络并在测试时取平均（隐式 Bagging 集成）！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec12/p021.png" alt="Dropout 训练时随机丢弃神经元连接示意图" loading="lazy">
+              <figcaption><strong>图 7：Dropout 工作原理——左侧标准全连接网络，右侧训练每一步按伯努利分布随机屏蔽部分节点与连线</strong> <span class="src">P21</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 7）：</strong>请特别注意 Dropout 在<strong>训练时（<code>model.train()</code>）</strong>与<strong>测试推理时（<code>model.eval()</code>）</strong>的尺度对齐技巧（Inverted Dropout）：
+              <ul>
+                <li><strong>训练阶段</strong>：若每个神经元以概率 $p$ 置零、以概率 $1-p$ 保留，那么总输出期望会缩小为原来的 $(1-p)$ 倍；为了抵消缩小，PyTorch 在训练时顺手把保留下来的激活值<strong>除以 $(1-p)$ 放大</strong>。</li>
+                <li><strong>测试推理阶段</strong>：<strong>关闭随机丢弃</strong>（所有神经元全部开机参与预测，输出确定稳定！），而且因为训练时已经除过 $(1-p)$，测试时直接原样前向计算即可，无需额外乘系数！</li>
+              </ul>
+            </div>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：BatchNorm = “每过一道关卡，先把本批数据的分数重新拉成均值为 0、标准差为 1”</div>
+              <p>哪怕你用图 4 的 He/Xavier 做好了初始权重，训练几百步后，前面层的权重一更新，传到后面层的激活值分布又可能歪到天边（忽大忽小）。<strong>Batch Normalization（批归一化）</strong>干脆在每一层之间插一个“自动调平器”：把当前 mini-batch（比如 64 张图片）在每个特征维上的数值，减掉本批均值 $\mu_B$、除以本批标准差 $\sqrt{\sigma_B^2+\epsilon}$，强行拉回均值 $0$、方差 $1$！但万一网络觉得“这里保留一点偏移更好呢？”没问题，紧接着再配两个可学习旋钮 $\gamma$（缩放）和 $\beta$（平移），让网络自己微调！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec12/p030.png" alt="Batch Normalization 层内部结构与可学习缩放平移参数图" loading="lazy">
+              <figcaption><strong>图 8：BatchNorm 内部计算流——对每一维特征在 mini-batch 内标准化，再经可学习参数 $\gamma, \beta$ 做线性还原</strong> <span class="src">P30</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 8）：</strong>看清图 8 中的四步流水线：给定一个含 $m$ 条样本的 mini-batch $\{z_1,\dots,z_m\}$，① 算批均值 $\mu_B = \frac{1}{m}\sum_{i=1}^m z_i$；② 算批方差 $\sigma_B^2 = \frac{1}{m}\sum_{i=1}^m (z_i-\mu_B)^2$；③ 标准化 $\hat{z}_i = \frac{z_i-\mu_B}{\sqrt{\sigma_B^2+\epsilon}}$；④ 缩放平移 $y_i = \gamma \hat{z}_i + \beta$（其中 $\gamma, \beta$ 是可训练参数，维数等于通道/特征数！）。
+              <p><strong>核心对比（PyTorch 高频考点）</strong>：训练时（<code>model.train()</code>）用当前 mini-batch 现场算 $\mu_B, \sigma_B^2$，同时用指数移动平均默默攒一套全局统计量；测试时（<code>model.eval()</code>）往往一次只预测 1 张图片（根本算不出批方差！），所以必须<strong>冻结并使用训练阶段攒下来的全局滑动均值与方差</strong>。此外，Santurkar 等人（NeurIPS 2018）证明：BN 真正起效的深层机制在于它让优化损失曲面变得<strong>显著更加光滑（Lipschitz 常数更小）</strong>，从而允许使用大得多的学习率加速收敛！</p>
+            </div>
+
+            <h2>12.4 PyTorch 全连接层参数手算与“双下降”现代认知 <span class="src">P33–41</span></h2>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec12/p033.png" alt="PyTorch 实现三层 FNN 与逐层参数量总计 897 的课堂手写板书" loading="lazy">
+              <figcaption><strong>图 9：课堂板书——PyTorch <code>nn.Linear</code> 矩阵维度与三层 FNN 总参数量 $= 897$ 逐行手算！</strong> <span class="src">P33</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 9：考场算 MLP 参数量的黄金样板！）</div>
+              <p>看右侧 PyTorch 代码定义了一个三层全连接网络：<code>fc1 = nn.Linear(10, 32)</code>，<code>fc2 = nn.Linear(32, 16)</code>，<code>fc3 = nn.Linear(16, 1)</code>（默认全部 <code>bias=True</code>，注意右下角老师用红线划出了 <code>bias=True</code>！）：</p>
+              <ol>
+                <li><strong>看左下角红蓝笔公式解读</strong>：一个全连接层干的事情就是 $Wx + b$。如果输入向量 $x \in \R^{\text{in}}$、输出向量在 $\R^{\text{out}}$，那么权重矩阵 $W$ 的形状必须是 $\R^{\text{out}\times \text{in}}$（共 $\text{in}\times\text{out}$ 个数），偏置向量 $b \in \R^{\text{out}}$（共 $\text{out}$ 个数）。老师用两条长蓝箭头连出了必背公式：
+                  $$\#\text{Params}_{\text{Linear}} = (\text{in} \times \text{out}) + \text{out} \quad (\text{当 } \texttt{bias=True}\text{ 时}).$$</li>
+                <li><strong>看右侧蓝笔逐层手算（与期末大题 #6(1) 如出一辙！）</strong>：
+                  <ul>
+                    <li><code>fc1(10 → 32)</code>：$10 \times 32 + 32 = 320 + 32 = \mathbf{352}$；</li>
+                    <li><code>fc2(32 → 16)</code>：$32 \times 16 + 16 = 512 + 16 = \mathbf{528}$；</li>
+                    <li><code>fc3(16 → 1)</code>：$16 \times 1 + 1 = \mathbf{17}$；</li>
+                  </ul>
+                  把蓝框里的三个数加起来：$352 + 528 + 17 = \mathbf{897}$！（老师特意画箭头指着 <code>bias=True</code>：<strong>千万别忘加每一层的 bias！</strong>）</li>
+              </ol>
+            </div>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：为什么今天的大模型参数比数据多几百倍，反而泛化得更好？</div>
+              <p>前半学期学偏差-方差权衡（U-Curve）时我们以为：“模型越复杂、参数越多，过了某个点就一定会严重过拟合！”可现实中，深度学习模型动辄上亿参数（远超训练样本数），把训练误差压到 $0$ 后测试集竟然越来越准！这就引出了颠覆经典统计学的<strong>双下降（Double Descent）</strong>现象。</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec12/p038.png" alt="经典 U-Curve 与现代过参数化区双下降 Double Descent 曲线" loading="lazy">
+              <figcaption><strong>图 10：双下降曲线（Double Descent）——跨越插值阈值进入过参数化区后，测试误差神奇地第二次下降！</strong> <span class="src">P38</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 10）：</strong>把整张图以中间虚线（<strong>插值阈值 Interpolation Threshold</strong>，即模型容量恰好大到刚好能把训练样本和噪声 100% 死记硬背成 0 误差的那一点）切成左右两半：
+              <ul>
+                <li><strong>左半区（Classical Regime，经典欠参数化区）</strong>：就是前半学期熟悉的 U-Curve——随着模型变复杂，测试风险先降后升，并在刚好卡在插值阈值时冲到尖峰（因为只有一个扭曲到极致的唯一解能勉强穿过所有带噪点，泛化极差）；</li>
+                <li><strong>右半区（Modern Interpolating Regime，现代过参数化区）</strong>：当你继续疯狂增大参数量，进入过参数化区后，测试误差反而再次一路走低，甚至比经典 U-Curve 的最低点还要低！</li>
+              </ul>
+            </div>
+
+            <div class="supp-block" data-title="Understanding Double Descent：隐式偏置与最小范数解机制" data-src="原课件 P41 (Supplement)">
+              <p><strong>为什么过参数化区反而不会过拟合？（原课件 P41 标为 <code>(Supplement)</code>，期末不考，只做直觉了解）</strong>：当参数量远大于样本数时，能让训练误差精确为 $0$ 的解从“唯一的极端扭曲解”变成了<strong>无穷多个解</strong>。理论研究表明，梯度下降（GD）自带一种神奇的<strong>隐式偏置（Implicit Bias）</strong>——在无穷多个零误差解中，它会收敛到一个极其特殊的解：<strong>最小范数解（Minimum Norm Solution）</strong>（最平滑、最“克制”的函数），因此测试误差反而再度下降！</p>
+            </div>
+
+            <!-- ==================== PART 3 ==================== -->
+            <div class="part-label">PART 3 · 计算机视觉与卷积神经网络（CNN）全拆解</div>
+            <h2>12.5 图像三维张量、局部卷积、Padding / Stride 与垂直边缘手算 <span class="src">P42–62</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：为什么不能直接拿 MLP（全连接网络）处理高清照片？</div>
+              <p>假设你有一张很普通的 $224\times 224$ 彩色照片（含红 R、绿 G、蓝 B 三个颜色通道），总共有 $224\times 224\times 3 = 150,528$ 个像素点。如果把它硬生生拉直成一维长条喂给第一层有 1000 个神经元的 MLP，光这一层就需要 <strong>1.5 亿个参数</strong>，内存直接爆炸！而且把二维画面强行拉成一维长条后，原本紧挨着的两个像素（比如猫耳朵的左右两边）被打散到天南海北，空间邻域结构全毁了。</p>
+              <p><strong>卷积神经网络（CNN）的两大天才思想</strong>：
+                ① <strong>局部连接（Local Connectivity）</strong>：看猫耳朵只需要盯着局部一小块区域（如 $3\times 3$ 小窗口），不需要把左上角天空像素和右下角草地像素强行连在一起；
+                ② <strong>权重共享（Weight Sharing）</strong>：如果我发明了一个 $3\times 3$ 的“找竖线小放大镜”（叫<strong>卷积核 / Filter / Kernel</strong>），不论竖线出现在画面左上角还是右下角，我拿着<strong>同一个 $3\times 3$ 小放大镜</strong>从左到右、从上到下整张图滑一遍就行了！——正因如此，无论输入图片是 $100\times 100$ 还是 $1000\times 1000$，<strong>卷积核本身的参数量纹丝不动</strong>（这就秒杀了<strong>期末判断题 #7</strong>！）。</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec12/p047.png" alt="彩色 RGB 图片的三维张量表示原图" loading="lazy">
+              <figcaption><strong>图 11：电脑眼中的照片——彩色 RGB 图像本质上是形状为 $(C, H, W)$ 的三维数字表格（张量）</strong> <span class="src">P47</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 11）：</strong>在 PyTorch 中，一张彩色图片的标准形状记作 <code>(C, H, W)</code>：其中 $C$ 是<strong>通道数（Channels）</strong>（灰度图 $C=1$，RGB 彩色图 $C=3$），$H$ 是<strong>高度（Height，行数）</strong>，$W$ 是<strong>宽度（Width，列数）</strong>。例如期末大题 #6(1) 中的 $8(W)\times 12(H)\times 3$ 彩色图片，总像素数为 $3\times 12\times 8 = 288$ 个数字，每个数字通常在 $0\sim 255$ 之间表示该点该颜色的亮度。
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec12/p056.png" alt="卷积的步长 Stride 与零填充 Padding 示意图" loading="lazy">
+              <figcaption><strong>图 12：滑动窗口的两大控制旋钮——零填充 $P$（Zero Padding）与步长 $S$（Stride）</strong> <span class="src">P56</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 12）：</strong>拿着小窗口（卷积核）在输入上滑动做对应位置相乘再求和（注意：深度学习里习惯称的“卷积”，严格数学上是不把核上下左右翻转的<strong>互相关 Cross-correlation</strong> <span class="src">P59</span>），有两个超参数决定窗口怎么滑：
+              <ul>
+                <li><strong>零填充 $P$（Zero Padding）</strong>：在原图四周各补 $P$ 圈数字 $0$（如图中两侧灰格）。如果不补零，每卷积一次图片就会缩水一圈，而且边缘像素被滑到的次数比中心像素少得多；补上 $P$ 圈零就能保住边缘信息，甚至让输出高宽与输入完全相同！</li>
+                <li><strong>步长 $S$（Stride）</strong>：窗口每次向右或向下跨几格。$S=1$ 表示一格一格细细扫，$S=2$ 表示隔一格跳着扫（输出高宽大约直接减半）。</li>
+              </ul>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec12/p060.png" alt="3x3 垂直边缘检测卷积核逐格滑动计算板书" loading="lazy">
+              <figcaption><strong>图 13：课堂板书——期末选择题 #7 原题原型！$3\times 3$ 垂直边缘核滑过 $10\times 10$ 黑白分界图手算全过程</strong> <span class="src">P60</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 13：零基础手把手算一遍 2D 卷积！）</div>
+              <p>这是全讲最值得动手算一遍的图！输入是一张 $10\times 10$ 灰度图：左半边 5 列全是 $0$（纯白），右半边 5 列全是 $100$（深灰），正中间有一条笔直的<strong>垂直分界边缘</strong>。左侧红箭头指着的 $3\times 3$ 卷积核为：
+                $$K = \begin{bmatrix}-1 &amp; 0 &amp; 1\\ -1 &amp; 0 &amp; 1\\ -1 &amp; 0 &amp; 1\end{bmatrix}.$$
+                这个核的几何含义极其直白：<strong>把小窗口里“右列 3 个数的和”减去“左列 3 个数的和”</strong>（中间列乘 $0$ 忽略）！</p>
+              <ol>
+                <li><strong>看左上角红色 $3\times 3$ 窗口 → 右图红色圆圈 <code>0</code></strong>：窗口盖住的全是 $0$，对应位置相乘求和：
+                  $$(-1)\cdot 0 + 0\cdot 0 + 1\cdot 0 + \dots = \mathbf{0}.$$
+                  同样，当窗口完全滑进右侧全 $100$ 区域时，右列 $300$ 减去左列 $300$，结果依然是 $\mathbf{0}$！说明在平滑无变化的区域，响应全是 $0$。</li>
+                <li><strong>看跨过分界线的蓝色 $3\times 3$ 窗口 → 右图蓝色圆圈 <code>300</code></strong>：此时窗口的第 1 列是 $0$、第 2 列是 $0$、第 3 列跨到了右侧全是 $100$！对应位置相乘求和：
+                  $$(-1)(0+0+0) + 0(0+0+0) + (+1)(100+100+100) = \mathbf{300}!$$
+                  再往右移 1 格（第 1 列 $0$、第 2 列 $100$、第 3 列 $100$）：$(-1)\cdot 0 + 0\cdot 300 + 1\cdot 300 = \mathbf{300}$！</li>
+                <li><strong>看右图底部老师用蓝笔写的 <code>edge.</code> 和双箭头</strong>：原本 $10\times 10$ 的输入经 $3\times 3$ 无填充卷积（$S=1, P=0$）变成 $(10-3)/1+1 = 8$，即 $8\times 8$ 输出特征图，正中央亮起两条数值高达 $300$ 的竖条纹，精准标出了垂直边缘的位置！</li>
+                <li><strong>举一反三（直击期末选择题 #7！）</strong>：左右相减的核 $\begin{bmatrix}-1 &amp; 0 &amp; 1\\ -1 &amp; 0 &amp; 1\\ -1 &amp; 0 &amp; 1\end{bmatrix}$ 检测<strong>垂直边缘</strong>；把它转置 $90^\circ$ 变成上下相减 $\begin{bmatrix}-1 &amp; -1 &amp; -1\\ 0 &amp; 0 &amp; 0\\ 1 &amp; 1 &amp; 1\end{bmatrix}$ 就检测<strong>水平边缘</strong>！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec12/p062.png" alt="二维卷积输出特征图维度公式图解" loading="lazy">
+              <figcaption><strong>图 14：2D 卷积输出特征图（Feature Map）维度计算几何直观（D2L 原图）</strong> <span class="src">P62</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 14）：</strong>怎么永远不错记输出尺寸公式？用图 14 的生活直觉想一秒就会：假设一排有 $H_{\text{in}}$ 块砖，两边各补 $P$ 块后总长 $H_{\text{in}} + 2P$；你的砖刀（卷积核）宽 $K_H$，第一次放下去就占了 $K_H$ 块，剩下还能往右挪动的余量是 $(H_{\text{in}} + 2P - K_H)$ 块；每次挪 $S$ 块，最多还能挪 $\lfloor (H_{\text{in}} + 2P - K_H)/S \rfloor$ 次；加上最开始放的那 1 次，总输出长度正好是 $\lfloor (H_{\text{in}} - K_H + 2P)/S \rfloor + 1$！
+            </div>
+
+            <div class="box exam">
+              <div class="box-h"><span class="tag">考场救命公式（期末 #7, #8、判断 #7 &amp; 大题 #6）</span><span>MLP 与 CNN 维度及参数总量精确计算体系</span><span class="src">P33, P57, P62, 期末 #6</span></div>
+              <ul>
+                <li><strong>全连接层</strong> <code>nn.Linear(in, out, bias=True)</code>：
+                  $$\#\text{Params}_{\text{Linear}} = d_{\text{in}} \cdot d_{\text{out}} + d_{\text{out}}.$$</li>
+                <li><strong>2D 卷积层</strong> <code>nn.Conv2d(C_in, C_out, K, stride=S, padding=P, bias=True)</code>（标准卷积 <code>groups=1</code>）：
+                  <p style="margin:6px 0;"><strong>① 输出特征图形状 $(C_{\text{out}}, H_{\text{out}}, W_{\text{out}})$</strong>：</p>
+                  $$H_{\text{out}} = \left\lfloor\frac{H_{\text{in}} - K_H + 2P}{S}\right\rfloor + 1, \qquad W_{\text{out}} = \left\lfloor\frac{W_{\text{in}} - K_W + 2P}{S}\right\rfloor + 1.$$
+                  <p style="margin:6px 0;"><strong>② 可训练参数总量</strong>：每个输出通道需要 1 个立体卷积核（必须盖住全部 $C_{\text{in}}$ 个输入通道，故大小为 $C_{\text{in}}\times K_H\times K_W$）再加 $1$ 个标量偏置 <code>bias</code>；共有 $C_{\text{out}}$ 个这样的卷积核，因此：</p>
+                  $$\#\text{Params}_{\text{Conv2d}} = C_{\text{out}} \times \bigl(C_{\text{in}} \times K_H \times K_W + 1\bigr).$$
+                  <span class="hl">黄金提醒</span>：公式里根本没有 $H_{\text{in}}$ 和 $W_{\text{in}}$！因此<strong>单卷积层的参数量完全与输入图片的高宽无关</strong>（直接秒杀<strong>期末判断题 #7 = 错 ×</strong>）。</li>
+                <li><strong>池化层</strong>（<code>MaxPool2d</code> / <code>AvgPool2d</code>）：<strong>0 个可学习参数！</strong>若未显式指定步长，PyTorch 默认 <code>stride = kernel_size</code>（例如 <code>AvgPool2d(kernel_size=2)</code> 等价于高宽直接向下取整除以 2：$\lfloor H/2 \rfloor, \lfloor W/2 \rfloor$）。</li>
+              </ul>
+            </div>
+
+            <h2>12.6 LeNet 经典架构、池化层（Pooling）与 VGG 分层特征可视化 <span class="src">P63–70</span></h2>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec12/p063.png" alt="LeNet 经典卷积神经网络架构图" loading="lazy">
+              <figcaption><strong>图 15：LeNet-5 经典架构（期末选择题 #8 直接考它的第一层！）——卷积抽特征 + 池化降维 + 末尾全连接分类</strong> <span class="src">P63</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 15，直接验算期末选择题 #8！）：</strong>看图 15 最左侧输入一张 $32\times 32\times 1$ 的手写数字灰度图，进入第一层卷积 <code>C1</code>：使用 6 个 $5\times 5\times 1$ 卷积核（$S=1, P=0$）。代入公式：
+              $$H_{\text{out}} = W_{\text{out}} = \frac{32 - 5 + 0}{1} + 1 = 28, \qquad C_{\text{out}} = 6.$$
+              因此第一层输出维度恰好是 <strong>$28\times 28\times 6$</strong>（这正是<strong>期末选择题 #8 = A</strong> 的原图出处！）。接着经过 $2\times 2$ 池化层 <code>S2</code> 压缩成 $14\times 14\times 6$，再来一轮卷积+池化，最后展平（Flatten）交给全连接层输出 0–9 十个数字的概率。
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec12/p065.png" alt="Max Pooling 最大池化与 Average Pooling 平均池化示意图" loading="lazy">
+              <figcaption><strong>图 16：池化层（Max Pooling 与 Average Pooling）——无参数降采样，去冗余、提鲁棒性、扩感受野</strong> <span class="src">P65</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 16）：</strong>池化层（Pooling）是 CNN 里最省心的一层——它把特征图划成互不重叠的小块（如 $2\times 2$）：<strong>Max Pooling（最大池化）</strong>每块只挑最大的那个数字留下（最擅长保留“有没有检测到边缘”的最强响应）；<strong>Average Pooling（平均池化）</strong>每块取 4 个数的平均值。记住它的三大作用和一条铁律：① <strong>大幅压缩特征图高宽</strong>，减少后续计算量；② <strong>提供局部平移不变性</strong>（边缘稍微歪 1 个像素，块内最大值不变）；③ <strong>让深层卷积核看到更大范围的画面（扩大感受野）</strong>；④ 铁律：<strong>池化层没有权重和偏置，参数量严格为 $0$！</strong>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec12/p066.png" alt="VGG-16 不同深度卷积层学到的层级特征可视化" loading="lazy">
+              <figcaption><strong>图 17：VGG-16 分层特征可视化——CNN 自己从数据里学会了从“边缘色块 → 纹理部件 → 完整物体”的认知阶梯！</strong> <span class="src">P66</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 17）：</strong>刚才我们在图 13 是人工手写了一个垂直边缘核 $[-1, 0, 1]$，但在真实的深层 CNN（如 VGG-16）中，<strong>所有卷积核里的数字都是靠反向传播自己学出来的！</strong>把训练好的 VGG-16 每一层学到的模式画出来，你会看到震撼的一幕：
+              <ul>
+                <li><strong>浅层（Conv1 / Conv2，最左列）</strong>：网络竟然自发学会了各种角度的明暗边缘、条纹和颜色斑点——和人类视觉皮层 V1 区一模一样！</li>
+                <li><strong>中层（Conv3 / Conv4，中间列）</strong>：把浅层边缘拼接成了网格、圆弧、蜂窝纹理、狗的眼睛、车轮等局部部件；</li>
+                <li><strong>深层（Conv5，最右列）</strong>：直接组合成了完整的人脸、小狗、花朵和建筑语义！</li>
+              </ul>
+              <p>现代视觉架构沿此一路演进：LeNet → AlexNet → VGG → Inception → <strong>ResNet（引入残差跳跃连接解决深层退化）</strong> → DenseNet → U-Net → <strong>ViT（Vision Transformer，将图像切块后直接用第 15 讲的注意力机制处理）</strong> <span class="src">P70</span>。</p>
+            </div>
+
+            <div class="supp-block" data-title="Train the ConvNet：卷积层反向传播可微性推导" data-src="原课件 P77 (Supplement)">
+              <p>原课件最后一页 <strong>P77（<code>Train the ConvNet (Supplement)</code>）</strong>指出卷积层同样处处可微，可用链式法则对卷积核权重求梯度并参与端到端反向传播（完整推导参见邱锡鹏教材 Section 5.3）。该页明确标注 <code>(Supplement)</code>，<strong>期末不考卷积层的反向传播手算推导</strong>，只需牢记前向卷积、特征图维度公式与参数量计算即可！</p>
+            </div>
+
+            <div class="widget" data-widget="cnn-lab">
+              <div class="widget-h"><span class="badge">交互演示</span><span>CNN 特征图尺寸与参数量计算器（一键验算期末 #8 与大题 #6）</span></div>
+              <div class="widget-b">
+                <p class="widget-note">自由输入图像尺寸与卷积超参，或点击上方预设按钮一键核验<strong>期末选择题 #8</strong>（LeNet $28\times 28\times 6$）与<strong>期末大题 #6(2)/(3)</strong>（56 参数与 370 总参数完整逐层推演）！</p>
+                <div class="ctrl">
+                  <button class="btn primary" id="cnnPresetLeNet" type="button">期末 #8 (LeNet 32×32×1)</button>
+                  <button class="btn" id="cnnPresetQ62" type="button">期末大题 #6(2) (3×12×8, s=3)</button>
+                  <button class="btn" id="cnnPresetQ63" type="button">期末大题 #6(3) (370 参数验证)</button>
+                </div>
+                <div class="ctrl">
+                  <label>$C_{\text{in}}$ <input id="cnnCin" type="number" value="1" min="1" style="width:54px;"></label>
+                  <label>$H_{\text{in}}$ <input id="cnnHin" type="number" value="32" min="1" style="width:58px;"></label>
+                  <label>$W_{\text{in}}$ <input id="cnnWin" type="number" value="32" min="1" style="width:58px;"></label>
+                  <label>$C_{\text{out}}$ <input id="cnnCout" type="number" value="6" min="1" style="width:54px;"></label>
+                  <label>$K$ <input id="cnnK" type="number" value="5" min="1" style="width:48px;"></label>
+                  <label>$S$ <input id="cnnS" type="number" value="1" min="1" style="width:48px;"></label>
+                  <label>$P$ <input id="cnnP" type="number" value="0" min="0" style="width:48px;"></label>
+                </div>
+                <div class="stats" id="cnnStats"></div>
+                <div class="out" id="cnnOut"></div>
+              </div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">零基础自测 1：如果把一个标准 2D 卷积层的输入图片从 $32\times 32\times 3$ 放大成 $64\times 64\times 3$（卷积核大小、数量、步长、填充不变），请问该卷积层的<strong>输出特征图尺寸</strong>和<strong>可训练参数量</strong>分别怎么变化？<span class="src">期末判断 #7</span></div>
+              <div class="a"><div class="a-body">
+                <p><strong>输出特征图的高宽会大约翻倍，但可训练参数量 1 个都不会增加（严格保持不变）！</strong>因为卷积核靠<strong>权重共享</strong>滑动扫描整张图，参数总量只等于 $C_{\text{out}}(C_{\text{in}} K_H K_W + 1)$，公式中根本不包含输入高宽 $(H_{\text{in}}, W_{\text{in}})$。</p>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">零基础自测 2：为什么用 ReLU 激活函数时推荐 He 初始化 $\mathcal{N}(0, 2/m^{(l-1)})$，而不是普通方差 $1/m^{(l-1)}$？<span class="src">P11–14</span></div>
+              <div class="a"><div class="a-body">
+                <p>由图 4 板书推导，线性变换保持方差守恒要求 $\Var(W^{(l)}) = 1/m^{(l-1)}$；但紧接着经过 ReLU 函数 $\max(0, z)$ 时，所有对称分布的负半区数值全被截断成 $0$，导致输出方差直接<strong>砍掉一半</strong>！为了把方差补回原样，He 初始化将权重方差乘以 $2$，即取 $\Var(W^{(l)}) = 2/m^{(l-1)}$。</p>
+              </div></div>
+            </div>
+
+            <h2>★ 本讲速记</h2>
+            <div class="recap">
+              <div class="card">
+                <h4>深度训练四大支柱</h4>
+                <p>方差守恒导出 Xavier $\frac{2}{m_{l-1}+m_l}$ 与 He $\frac{2}{m_{l-1}}$；SGD 下 Weight Decay $\iff \ell_2$（$\lambda=\beta/\alpha$），<strong>AdamW 解耦不等价</strong>；Dropout 与 BN 严分 <code>train()</code> 与 <code>eval()</code>；过参数化隐式偏置带来 Double Descent。</p>
+              </div>
+              <div class="card">
+                <h4>CNN 考场三必背</h4>
+                <p>输出尺寸 $\lfloor(H-K+2P)/S\rfloor+1$；卷积参数 $C_{\text{out}}(C_{\text{in}}K_HK_W+1)$（<strong>与图片高宽无关</strong>）；Pooling <strong>0 参数</strong>；竖边缘左右差 $[-1,0,1]$，横边缘上下差。</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

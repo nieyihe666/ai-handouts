@@ -1,0 +1,606 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>★ 期末冲刺：HW1/HW2 精讲、样卷全解与 A4 速查 · 人工智能讲义</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/mathjax-config.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <script src="../assets/nav-data.js"></script>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/app.js"></script>
+</head>
+<body>
+  <div class="VPDocLayout">
+    <main class="VPDocMain">
+      <div class="VPDocContainer">
+        <div class="content-container">
+          <article class="vp-doc">
+            <div class="lec-kicker">FINAL EXAM PREP · NJU 27000170</div>
+            <h1>期末冲刺：26 道样卷零省略全解、HW1/HW2 精讲与 A4 速查</h1>
+            <p class="lead">
+              本专题专为 <strong>Fall 2026 期末考试（120 分钟闭卷，可带 1 张 A4 正反面 Cheatsheet，禁止使用计算器）</strong>打造！我们把 <code>FA26-期末练习题.pdf</code> 全部 <strong>26 道真题（10 选择 + 10 判断 + 6 大题）</strong>全部重写为零基础保姆级解析——每一道选择题都讲透<strong>为什么正确选项对、为什么其余三个干扰项错</strong>；每一道判断题都配齐<strong>数学证明或直白反例</strong>；六道计算证明大题一步不跳，并配齐两张<strong>满宽高清样卷原图</strong>！最后附上 <strong>HW1 &amp; HW2</strong> 高频迁移题与可直接 <code>Ctrl+P</code> 打印参考的<strong>全学期 A4 公式一页纸</strong>。
+            </p>
+            <div class="chips">
+              <span class="chip">覆盖：FA26 期末练习题 26 题 + HW1 + HW2</span>
+              <span class="chip">零基础逐选项 / 逐行代数精解</span>
+              <span class="chip">期中前 40% · 期中后 60%</span>
+            </div>
+            <div class="ctrl">
+              <button class="btn primary" id="toggleAllQA" type="button">展开全部答案</button>
+              <button class="btn" type="button" onclick="window.print()">🖨 打印本页 / 导出 PDF</button>
+              <span class="ctrl-legend">建议先收起答案计时自测一遍，再逐题点开核对每一个推导细节与避坑点！</span>
+            </div>
+
+            <div class="box exam">
+              <div class="box-h"><span class="tag">考前战略提醒</span><span>Lec18 最终考试说明与命题预测</span><span class="src">Lec18 P106–107</span></div>
+              <ul>
+                <li><strong>分值分布与范围</strong>：Lecture 01–09（搜索 + 经典机器学习）约占 <strong>40%</strong>；Lecture 10–18（深度学习 + CNN + RL + Transformer/LLM）约占 <strong>60%</strong>；<strong>“(Supplement)” 的 slides 和章节、Guest Lecture 不在范围；没有讲过的证明就不会考</strong>。</li>
+                <li><strong>高危预警（务必高度重视！）</strong>：样卷封面白纸黑字提醒：<strong>“本卷没有涉及 RL 和 LLM 的大题，但本学期 PPT 里有，故期末正式考试仍然极有可能考到！”</strong>考前除了刷透下方 26 题，务必再回第 13–14 讲和第 15–18 讲亲手默算一遍：① <strong>Lec14 机器维修 MDP 策略评估 / VI / PI 手算</strong>与 <strong>Bellman 算子 $\gamma$-压缩证明</strong>；② <strong>Lec18 P36–38 Self-Attention 矩阵维度与输出手算</strong>；③ <strong>MicroGPT / GPT-2 参数量统计</strong>与 <strong>$C \approx 6ND$ 算力估算</strong>！</li>
+              </ul>
+            </div>
+
+            <div class="part-label">PART 0 · 全学期 SUPPLEMENTARY（期末不考 · 仅作了解）总清单</div>
+            <h2>零、全学期不考内容速查表（依据原课件标注与 Lec18 P106 范围） <span class="supp-badge">全部不考 · 可一键折叠</span></h2>
+            <p>以下内容均依据张老师原版课件中明确标出的 <code>(Supplement)</code>、<code>(Supplementary)</code>、<code>Appendix</code> 或红笔手写 <code>(期末不考察)</code> 整理。在每一讲页面顶部的工具栏点击<strong>「考前冲刺：折叠不考内容」</strong>按钮，即可在全站自动收起这些紫框区块，专心冲刺必考内容！</p>
+            <table>
+              <thead>
+                <tr><th>讲次</th><th>原课件页码</th><th>Supplementary / 不考内容（仅作了解）</th><th>必考区分提醒</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><a href="01.html"><strong>01 导论</strong></a></td>
+                  <td>无</td>
+                  <td>无 <code>(Supplement)</code> 标记</td>
+                  <td>了解 AI/ML/DL 分层与课程基本概念即可</td>
+                </tr>
+                <tr>
+                  <td><a href="02.html"><strong>02 搜索算法</strong></a></td>
+                  <td>P27, P96–97, P102, P109–118</td>
+                  <td>状态计数 Appendix、A* 一致性（Consistency, Appendix）、占优性⇒效率定理（Supplementary）、井字棋/围棋/AlphaGo 附录</td>
+                  <td><strong>必考</strong>：BFS/DFS/UCS/A*、逆序数、可容许性 &amp; Blocking Argument（P95）</td>
+                </tr>
+                <tr>
+                  <td><a href="03.html"><strong>03 线性回归</strong></a></td>
+                  <td>P25, P74</td>
+                  <td>Quiz 回顾（Supplement）、迭代算法一般抽象定义（Supplement）</td>
+                  <td><strong>必考</strong>：OLS、高斯/Laplace MLE、凸性、正规方程</td>
+                </tr>
+                <tr>
+                  <td><a href="04.html"><strong>04 凸优化与 GD</strong></a></td>
+                  <td>P48–49, P80–103</td>
+                  <td>Armijo 回溯线搜索（Supplementary）、加速算法及最优复杂度整章（Heavy-Ball / Nesterov / 复杂度下界 / Muon）</td>
+                  <td><strong>必考</strong>：$L$-光滑、$\mu$-强凸、GD 收敛率证明、步长 $0&lt;\alpha&lt;2/L$、SGD/Mini-Batch</td>
+                </tr>
+                <tr>
+                  <td><a href="05.html"><strong>05 正则化与 PGD</strong></a></td>
+                  <td>P40</td>
+                  <td>加速近端梯度法 FISTA（Accelerated Proximal GD, Supplementary）</td>
+                  <td><strong>必考</strong>：$R^2$、Ridge/LASSO 几何、次梯度 $\partial|x|$、Proximal-GD 与软阈值推导</td>
+                </tr>
+                <tr>
+                  <td><a href="06.html"><strong>06 分类与 ROC</strong></a></td>
+                  <td>P35, P62</td>
+                  <td>Softmax 凸性与梯度严格证明（Practice, Supplementary）、多类别宏/微平均评价指标（Supplementary）</td>
+                  <td><strong>必考</strong>：Logistic 交叉熵与 $\pm 1$ 损失（大题 #1）、Softmax 结论与 Log-Sum-Exp、混淆矩阵/ROC/AUC/$k$-折</td>
+                </tr>
+                <tr>
+                  <td><a href="07.html"><strong>07 SVM 与核方法</strong></a></td>
+                  <td>P49, P52</td>
+                  <td>软间隔 SVM（Soft-Margin, Supplement）、代码实现（Supplement）</td>
+                  <td><strong>必考</strong>：硬间隔 SVM 原/对偶问题、KKT 条件、支持向量、核技巧概念（判断 #4）</td>
+                </tr>
+                <tr>
+                  <td><a href="08.html"><strong>08 决策树与 SLT</strong></a></td>
+                  <td>P30–31, P37–40, P48, P56–59</td>
+                  <td>Hoeffding 错误率指数下降证明、Boosting（AdaBoost/XGBoost）、大数定律泛化极限、Application in Bagging 方差公式推导</td>
+                  <td><strong>必考</strong>：ID3/C4.5/CART（Gini 永非负）、Bootstrap 63.2%、Bagging/RF 思想、Bias–Variance 分解证明与 U-Curve</td>
+                </tr>
+                <tr>
+                  <td><a href="09.html"><strong>09 无监督学习</strong></a></td>
+                  <td>P44</td>
+                  <td>非线性降维（Nonlinear Dimension Reduction，瑞士卷流形）</td>
+                  <td><strong>必考</strong>：K-Means 手算（大题 #3）、K-Means++、轮廓系数、PCA 四步手算（大题 #4）与主成分正交性</td>
+                </tr>
+                <tr>
+                  <td><a href="10-11.html"><strong>10–11 深度学习与 BP</strong></a></td>
+                  <td>P52</td>
+                  <td>端到端（End-to-End）整体优化示意页（仅此 1 页！）</td>
+                  <td><strong>全讲重磅必考</strong>：激活函数、XOR、UAT、反向传播（大题 #5）、计算图、鞍点（判断 #8）、GD 非凸 $O(1/\epsilon^2)$</td>
+                </tr>
+                <tr>
+                  <td><a href="12.html"><strong>12 训练技巧与 CNN</strong></a></td>
+                  <td>P41, P77</td>
+                  <td>Understanding Double Descent 最小范数隐式偏置机制（P41）、Train the ConvNet 卷积层反向传播可微性推导（P77）</td>
+                  <td><strong>必考</strong>：Xavier/He、Weight Decay vs $\ell_2$/AdamW（大题 #2）、Dropout/BN、CNN 边缘核/输出尺寸/参数量（大题 #6）</td>
+                </tr>
+                <tr>
+                  <td><a href="13-14.html"><strong>13–14 强化学习</strong></a></td>
+                  <td>RL-P2 P41–44, Lec14 P11, P26</td>
+                  <td>最优策略存在性 &amp; 策略改进定理证明（Supplementary Material）、策略梯度定理 Proof（<strong>老师红笔手写“期末不考察”</strong>）、Bellman 最优性方程补充页（P26）</td>
+                  <td><strong>必考</strong>：非 i.i.d.、MDP 策略数 $|A|^{|S|}$、Bellman $\gamma$-压缩、机器维修策略评估/VI/PI 手算、模仿学习与 REINFORCE 思想</td>
+                </tr>
+                <tr>
+                  <td><a href="15-18.html"><strong>15–18 Transformer/LLM</strong></a></td>
+                  <td>Lec18 P55, P60–84</td>
+                  <td>RSI 自我迭代改进（拓展）、ML 中的优化问题拓展（Minimax / GAN / Bilevel / GDA Quiz）、分布式学习与联邦学习（Data/Pipeline 并行）</td>
+                  <td><strong>必考</strong>：Self-Attention 除以 $\sqrt{d_k}$、因果掩码、Lec18 P36–38 维度与数值手算、MicroGPT/GPT-2 参数统计、$C\approx 6ND$ 与 Chinchilla</td>
+                </tr>
+                <tr>
+                  <td><strong>Guest Lectures</strong></td>
+                  <td>全套客座讲座</td>
+                  <td>全部客座讲座内容（Lec18 P106 明确排除）</td>
+                  <td>不在期末考试范围</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <!-- ==================== PART 1 ==================== -->
+            <div class="part-label">PART 1 · FALL 2026 期末练习题：选择题（1–10 逐选项精解）</div>
+            <h2>一、选择题全解（每题讲清全部 4 个选项） <span class="src">期末样卷 P1–3</span></h2>
+
+            <div class="qa hidden">
+              <div class="q">1. 以下哪些问题属于 Unsupervised Learning（无监督学习）？（A. 预测视频会员是否续费 / B. 根据体检数据筛查患病患者 / C. 对海洋未知浮游生物在无标签情况下发现潜在类别 / D. 机器人通过奖惩学会避障）</div>
+              <div class="a"><div class="a-body">
+                <p><strong>正确答案：C。</strong></p>
+                <p><strong>零基础逐项拆解</strong>：判断属于三大机器学习范式哪一种，只看<strong>“数据有没有标准答案标签 $y$”</strong>和<strong>“是不是靠环境奖惩交互”</strong>：</p>
+                <ul>
+                  <li><strong>A 错（监督学习—二分类）</strong>：历史记录里明确标出了每个用户“续费=1 / 未续费=0”的标准标签；</li>
+                  <li><strong>B 错（监督学习—二分类）</strong>：医院历史病例里有医生确诊的“患病=1 / 健康=0”标签；</li>
+                  <li><strong>C 对（无监督学习—聚类）</strong>：完全没有任何人工给出的物种标签，算法仅凭生物自身特征自动把相似样本聚成若干潜在类别；</li>
+                  <li><strong>D 错（强化学习 RL）</strong>：没有静态标签，而是通过与环境交互获得“奖励与惩罚”来学习动作策略。</li>
+                </ul>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">2. 已知函数 $f(x) = x^2 - 2x + 2$，初始点 $x_0 = 2$，使用步长 $\alpha = 1/2$ 的梯度下降法（Gradient Descent），求第 2 步迭代结果 $x_2$ 的值。</div>
+              <div class="a"><div class="a-body">
+                <p><strong>正确答案：$x_2 = 1$。</strong></p>
+                <p><strong>零基础逐行代算</strong>：梯度下降的更新公式为 $x_{k+1} = x_k - \alpha f'(x_k)$。先求导数：$f'(x) = 2x - 2$。</p>
+                <ul>
+                  <li><strong>第 1 步（从 $x_0 = 2$ 到 $x_1$）</strong>：算导数 $f'(2) = 2\times 2 - 2 = 2$，代入更新式：
+                    $$x_1 = x_0 - \frac{1}{2} f'(x_0) = 2 - \frac{1}{2}\times 2 = 2 - 1 = \mathbf{1}.$$</li>
+                  <li><strong>第 2 步（从 $x_1 = 1$ 到 $x_2$）</strong>：算导数 $f'(1) = 2\times 1 - 2 = 0$（已经到达极小值谷底，坡度为 $0$！），代入更新式：
+                    $$x_2 = x_1 - \frac{1}{2} f'(x_1) = 1 - \frac{1}{2}\times 0 = \mathbf{1}.$$</li>
+                </ul>
+                <p><strong>举一反三</strong>：此二次函数的二阶导数（光滑常数）$L = f''(x) \equiv 2$，而题设步长 $\alpha = \frac{1}{2} = \frac{1}{L}$ 正好等于最优牛顿步长，因此一步就精准落到全局最优点 $x^* = 1$，之后永远停在 $1$！</p>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">3. 延续上题 $f(x) = x^2 - 2x + 2$，若初始点 $x_0 = 0$，要使梯度下降序列 $\{x_k\}$ 收敛到最优点 $x^* = 1$，固定步长 $\alpha$ 的可行范围是？</div>
+              <div class="a"><div class="a-body">
+                <p><strong>正确答案：C（$0 &lt; \alpha &lt; 1$）。</strong></p>
+                <p><strong>零基础代数推导</strong>：把梯度下降每一步到最优点的误差 $e_k := x_k - 1$ 写出来：</p>
+                $$x_{k+1} = x_k - \alpha(2x_k - 2) = x_k - 2\alpha(x_k - 1).$$
+                <p>两边同时减去 $1$：</p>
+                $$x_{k+1} - 1 = (x_k - 1) - 2\alpha(x_k - 1) = (1 - 2\alpha)(x_k - 1).$$
+                <p>反复递推得 $x_k - 1 = (1 - 2\alpha)^k (x_0 - 1) = -(1 - 2\alpha)^k$。这是一个公比为 $(1 - 2\alpha)$ 的等比数列！要让它随 $k\to\infty$ 趋近于 $0$，公比的绝对值必须严格小于 $1$：</p>
+                $$|1 - 2\alpha| &lt; 1 \;\Longleftrightarrow\; -1 &lt; 1 - 2\alpha &lt; 1 \;\Longleftrightarrow\; -2 &lt; -2\alpha &lt; 0 \;\Longleftrightarrow\; \mathbf{0 &lt; \alpha &lt; 1}!$$
+                <p><strong>记忆校验</strong>：对应讲义中 $L$-光滑函数的稳定步长定理 $0 &lt; \alpha &lt; \frac{2}{L}$，本题 $L = 2$，代入 $\frac{2}{2} = 1$，立得 $0 &lt; \alpha &lt; 1$！（注意 $\alpha = 1$ 时 $x_k$ 会在 $0$ 和 $2$ 之间永不停止地左右横跳，不能取等号！）</p>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">4. 模型参数量（复杂度）固定、数据独立随机抽样，关于训练误差与测试误差的变化规律，哪项描述正确？</div>
+              <div class="a"><div class="a-body">
+                <p><strong>正确答案：C（增加训练样本数量会减小训练误差与测试误差之间的差距）。</strong></p>
+                <p><strong>零基础直觉与干扰项排雷</strong>：把模型想象成一个脑容量固定的学生——</p>
+                <ul>
+                  <li><strong>为什么 C 对？</strong>训练题做得越多，模型越不容易靠死记硬背蒙对，对总体真实规律的估计方差越小，训练集成绩和考场真实测试成绩的差距（泛化误差 $|R(f) - R_{\text{emp}}(f)|$）会稳定缩小并趋近于 $0$；</li>
+                  <li><strong>为什么其他常见干扰项错？</strong>① “增加训练样本会让训练误差趋近于 $0$”——<strong>错！</strong>题目越多，容量有限的模型反而越难全部背对，训练误差通常会<strong>略微上升</strong>并趋近于该模型本身的不可约偏差；② “增加测试样本会让测试误差趋近于 $0$”——<strong>错！</strong>扩大测试集只是让考试成绩测得更准、方差更小，绝不会改变模型本身的真实错误率！</li>
+                </ul>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">5. 关于梯度下降（GD）与随机梯度下降（SGD, batch size = 1）单次参数更新的计算量与性质，以下哪项说法是<strong>错误</strong>的？</div>
+              <div class="a"><div class="a-body">
+                <p><strong>正确答案：C（“两者的单次更新计算量都随数据集样本数 $n$ 线性增长”——这是错误的！）。</strong></p>
+                <p><strong>零基础逐项核对</strong>：设数据集有 $n$ 条样本，每条样本有 $d$ 维特征：</p>
+                <ul>
+                  <li><strong>C 错（本题应选）</strong>：全批量 <strong>GD</strong> 每更新一次参数，都要把全部 $n$ 条样本算一遍梯度再求平均，计算量为 $O(nd)$，确实随 $n$ 线性增长；但 <strong>SGD（batch size = 1）</strong>每次只随机抽 <strong>1 条样本</strong>算梯度，单次计算量仅为 $O(d)$，<strong>与数据集总规模 $n$ 完全无关</strong>（哪怕 $n$ 从 1 万暴涨到 1 亿，SGD 跑一步的时间依然一样快！）；</li>
+                  <li><strong>A 正确</strong>：batch size 越大，随机抽样平均的梯度方差越小（越接近真实全量梯度）；</li>
+                  <li><strong>B 正确</strong>：单条样本求内积与梯度都需要遍历 $d$ 个特征，故 GD 和 SGD 的单步计算量都随特征维数 $d$ 线性增长；</li>
+                  <li><strong>D 正确</strong>：GD 每步方向精准无噪声，通常所需<strong>迭代步数</strong>少于带噪声的 SGD（但每步贵得多）。</li>
+                </ul>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">6. 关于 k-means++ 初始化中心的技术，以下哪项描述是正确的？</div>
+              <div class="a"><div class="a-body">
+                <p><strong>正确答案：A（第一个中心从数据集中均匀随机选，之后每个样本被选为下一个中心的概率与它到“最近已选中心”的距离平方 $D(x)^2$ 成正比）。</strong></p>
+                <p><strong>零基础直觉</strong>：普通 K-Means 如果随机选的几个初始中心碰巧挤在同一个点堆里，很容易陷入很差的局部最优。<strong>k-means++</strong> 的核心理念就是“<strong>让初始中心尽量互相离得远一点</strong>”：先随机挑第 1 个数据点当中心；然后算每个点到离它最近的已有中心的距离 $D(x)$，距离越远的点被抽中的权重 $D(x)^2$ 越大（但仍是概率采样，不至于死盯着极端孤立离群点）；且所有选出的初始中心都直接来自原数据集里的样本点。其余选项（如均匀随机选全部中心、按距离倒数选、在边界框外随机生成虚拟点等）均违背上述规则。</p>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">7. 以下四个 $3\times 3$ 卷积核（Kernel）中，哪一个最适合检测图像中的<strong>垂直边缘（Vertical Edges）</strong>？</div>
+              <div class="a"><div class="a-body">
+                <p><strong>正确答案：B（$\begin{bmatrix}-1 &amp; 0 &amp; 1\\ -1 &amp; 0 &amp; 1\\ -1 &amp; 0 &amp; 1\end{bmatrix}$）。</strong></p>
+                <p><strong>零基础手算验证（对应第 12 讲图 13！）</strong>：一条“垂直边缘”意味着图像<strong>左边暗、右边亮</strong>（或者左边亮、右边暗），变化发生在<strong>左右方向</strong>！</p>
+                <ul>
+                  <li><strong>B 对</strong>：把右边一列像素（$+1$）减去左边一列像素（$-1$）。遇到纯色区时左右相等相减为 $0$；一旦滑到左右明暗跳变的垂直边缘上，差值瞬间爆表（如第 12 讲图 13 中直接亮出 $300$！）；</li>
+                  <li><strong>A 错</strong>（$\begin{bmatrix}-1 &amp; -1 &amp; -1\\ 0 &amp; 0 &amp; 0\\ 1 &amp; 1 &amp; 1\end{bmatrix}$）：用下排减上排，检测的是<strong>水平边缘</strong>（上下明暗变化）；</li>
+                  <li><strong>C 错</strong>（中心极大正值、四周为负值）：突出中心与周围差异，是<strong>锐化（Sharpening）核</strong>；</li>
+                  <li><strong>D 错</strong>（全为正数 $\frac{1}{9}$）：把周围 9 个像素取平均，是<strong>均值模糊（Blur）核</strong>。</li>
+                </ul>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">8. 经典 LeNet 架构输入一张 $32\times 32\times 1$ 的灰度图像，第一层卷积使用 6 个 $5\times 5\times 1$ 的卷积核，stride = 1，无 padding（padding = 0），含 bias，求该层输出特征图的维度？</div>
+              <div class="a"><div class="a-body">
+                <p><strong>正确答案：A（$28\times 28\times 6$）。</strong></p>
+                <p><strong>零基础套公式（对应第 12 讲图 15！）</strong>：直接代入 2D 卷积输出尺寸公式 $H_{\text{out}} = \lfloor\frac{H_{\text{in}} - K + 2P}{S}\rfloor + 1$：</p>
+                <ul>
+                  <li>输出高度：$H_{\text{out}} = \frac{32 - 5 + 2\times 0}{1} + 1 = 27 + 1 = \mathbf{28}$；</li>
+                  <li>输出宽度：$W_{\text{out}} = \frac{32 - 5 + 2\times 0}{1} + 1 = 27 + 1 = \mathbf{28}$；</li>
+                  <li>输出通道数：每 1 个卷积核扫完一整张图生成 1 张二维特征图，共有 $6$ 个卷积核，故通道数 $C_{\text{out}} = \mathbf{6}$！（注意：是否含 <code>bias</code> 只影响参数量，完全不改变输出特征图的维度！）</li>
+                </ul>
+                <p>综上，输出维度为 <strong>$28\times 28\times 6$</strong>。</p>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">9. 对于有限状态、有限动作的马尔可夫决策过程 $M = (S, A, P, r, \mu, \gamma)$，其全体确定性平稳策略（Deterministic Stationary Policy）集合的大小为？</div>
+              <div class="a"><div class="a-body">
+                <p><strong>正确答案：D（$|A|^{|S|}$）。</strong></p>
+                <p><strong>零基础计数原理</strong>：所谓确定性平稳策略，就是一个函数 $\pi: S \to A$，它给每一个状态 $s \in S$ 唯一指定一个动作 $a \in A$。一共有 $|S|$ 个状态要填表，每个状态都有 $|A|$ 种动作可选，由高中排列组合的乘法原理，所有填法总数是：</p>
+                $$\underbrace{|A| \times |A| \times \dots \times |A|}_{|S|\text{ 个状态}} = \mathbf{|A|^{|S|}}.$$
+                <p><strong>考场防颠倒秘诀</strong>：千万别和 $|S|^{|A|}$ 搞反！举个极简例子立刻验算：假设只有 $|S|=1$ 个状态，有 $|A|=3$ 个按钮可按，显然只有 $3 = 3^1 = |A|^{|S|}$ 种策略（而不是 $1^3 = 1$ 种）！一秒绝不选错！</p>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">10. 关于有限状态折扣 MDP 中的值迭代（Value Iteration, VI）与策略迭代（Policy Iteration, PI），以下哪项描述正确？</div>
+              <div class="a"><div class="a-body">
+                <p><strong>正确答案：C（PI 在有限状态 MDP 中能在有限次迭代内精确收敛到最优策略）。</strong></p>
+                <p><strong>零基础逐项排雷（对应第 13–14 讲图 15–16！）</strong>：</p>
+                <ul>
+                  <li><strong>C 对</strong>：策略改进定理保证了 PI 每一轮更新的新策略都严格优于旧策略（一旦不再改进就已达最优），所以绝不会重复访问同一个策略；而上一题刚证明了有限 MDP 的策略总数 $|A|^{|S|}$ 是有限的，因此 PI 必在<strong>有限步内精确收敛</strong>！（机器维修例题中 PI 仅用 2 次改进就 0 误差收敛，而 VI 跑了 78 轮还没完全归零。）</li>
+                  <li><strong>A 错</strong>（声称 PI 只有一步或无需策略评估）：PI 每轮都必须交替执行<strong>策略评估（求 $V^{\pi_k}$）+ 策略改进（贪心取 $\argmax$）</strong>两步；</li>
+                  <li><strong>B 错</strong>（声称 VI 每步都要解线性方程组）：恰恰相反，<strong>PI</strong> 的精确评估步骤才需要解线性方程组 $(I-\gamma P^\pi)V^\pi = R^\pi$，而 <strong>VI</strong> 每步只是直接套一遍 Bellman 最优算子 $V_{k+1} = \mathcal{T}V_k$，计算量仅 $O(|S|^2|A|)$，<strong>从不解线性方程组</strong>；</li>
+                  <li><strong>D 错</strong>（声称 VI 靠穷举所有策略）：VI 在值函数空间里靠 $\gamma$-压缩算子迭代，根本不枚举 $|A|^{|S|}$ 种策略。</li>
+                </ul>
+              </div></div>
+            </div>
+
+            <!-- ==================== PART 2 ==================== -->
+            <div class="part-label">PART 2 · FALL 2026 期末练习题：判断题（1–10 逐题证明与反例）</div>
+            <h2>二、判断题全解（每题附证明或反例） <span class="src">期末样卷 P3–4</span></h2>
+
+            <div class="qa hidden">
+              <div class="q">判断 1：在图搜索问题中，如果每条边的步代价（step cost）都是完全相同的正数，那么广度优先搜索（BFS）一定能找到代价最优（cost-optimal）的解。</div>
+              <div class="a"><div class="a-body">
+                <p><strong>答案：✓ 正确。</strong></p>
+                <p><strong>解析</strong>：BFS 按从起点出发的步数（深度 $d=0, 1, 2, \dots$）由近及远逐层扩展，因此它第一次触碰到目标节点时，该路径的<strong>边数（步数）$d$ 一定是最少的</strong>。当每条边的代价都等于同一个正数 $c &gt; 0$ 时，路径总代价 $= c \cdot d$ 与步数严格正比，步数最少自然等价于总代价最小！</p>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">判断 2：对一个凸函数 $f(x)$ 进行优化，如果迭代序列满足函数值收敛 $f(x_k) \to f(x^*)$，那么迭代点序列 $\{x_k\}$ 一定也收敛到最优点 $x^*$。</div>
+              <div class="a"><div class="a-body">
+                <p><strong>答案：× 错误。</strong></p>
+                <p><strong>零基础反例（一秒看懂！）</strong>：普通“凸函数”（非严格凸）的底部可以是<strong>一整段平底</strong>，存在多个并列的全局最优点！比如取分段凸函数 $f(x) = \max(0, |x| - 1)$，它在整个区间 $[-1, 1]$ 上函数值恒等于最小值 $f^* = 0$。构造序列 $x_k = (-1)^k$（在 $-1$ 和 $+1$ 之间反复横跳）：每一步函数值都是 $f(x_k) = 0 \equiv f^*$，显然满足 $f(x_k) \to f^*$，但点列 $\{x_k\} = \{-1, +1, -1, +1, \dots\}$ 根本不收敛！只有加上<strong>强凸（Strongly Convex）</strong>条件（$\frac{\mu}{2}\|x_k - x^*\|^2 \le f(x_k) - f(x^*)$），才能由函数值收敛推出点列收敛！</p>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">判断 3：在决策树（CART）分裂节点时，计算出的基尼指数（Gini Index）有可能为负数。</div>
+              <div class="a"><div class="a-body">
+                <p><strong>答案：× 错误。</strong></p>
+                <p><strong>数学证明</strong>：设节点中第 $k$ 类样本占比为 $p_k \in [0, 1]$，满足 $\sum_{k=1}^K p_k = 1$。因为对任意 $p_k \in [0, 1]$ 都有 $p_k^2 \le p_k$，两边求和得 $\sum_{k=1}^K p_k^2 \le \sum_{k=1}^K p_k = 1$。因此：</p>
+                $$\Gini(D) = 1 - \sum_{k=1}^K p_k^2 \ge 1 - 1 = 0.$$
+                <p>基尼指数<strong>恒大于等于 0</strong>（当节点全为同一类、完全纯净时取最小值 $0$，绝不可能为负！）。</p>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">判断 4：经典核方法（如 Kernel SVM）的特征映射通常是预先固定选定的；而深度神经网络的特征提取过程是随训练过程一起学习调整的。</div>
+              <div class="a"><div class="a-body">
+                <p><strong>答案：✓ 正确。</strong></p>
+                <p><strong>解析（对应第 10–11 讲图 2！）</strong>：在 Kernel SVM 中，一旦人为选定了核函数（比如 RBF 高斯核或多项式核），它隐式对应的特征映射 $\phi(x)$ 就彻底写死了，训练阶段只学最后那一层线性分类权重 $w$；而深度神经网络把特征映射 $\phi(x; \theta)$ 也参数化，通过反向传播和梯度下降<strong>端到端地同步优化特征提取层与分类层</strong>。</p>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">判断 5：在 PyTorch 中使用 AdamW 优化器并设置 <code>weight_decay = λ</code>，等价于在原损失函数上显式加上 $\frac{\lambda}{2}\|w\|_2^2$ 再使用不带 weight_decay 的 AdamW 训练。</div>
+              <div class="a"><div class="a-body">
+                <p><strong>答案：× 错误。</strong></p>
+                <p><strong>解析（对应第 12 讲图 6！）</strong>：这种等价性<strong>只在普通 SGD 中成立</strong>（见下方大题 #2）。而在 <strong>AdamW</strong> 中，“W” 正是 <strong>Decoupled Weight Decay（解耦权重衰减）</strong>的意思：它不在梯度里加 $\lambda w$（否则 $\lambda w$ 会被卷进自适应分母 $\sqrt{\hat{v}_t}$ 里被错误缩放），而是直接对参数乘以 $(1 - \alpha\lambda)$ 做解耦衰减！因此两者在数学上<strong>绝不等价</strong>。</p>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">判断 6：在多层前馈神经网络中，记前向递推为 $z^{(k+1)} = W^{(k)}\phi(z^{(k)}) + b^{(k)}$，并定义误差信号 $\delta^{(k+1)} := \frac{\partial L}{\partial z^{(k+1)}}$，则计算偏置梯度 $\frac{\partial L}{\partial b^{(k)}}$ 时只需用到 $\delta^{(k+1)}$ 即可。</div>
+              <div class="a"><div class="a-body">
+                <p><strong>答案：✓ 正确。</strong></p>
+                <p><strong>零基础链式法则核对（对应第 10–11 讲图 14！）</strong>：千万别被下标 $k$ 和 $k+1$ 绕晕！直接看公式 $z^{(k+1)} = W^{(k)}\phi(z^{(k)}) + b^{(k)}$——$b^{(k)}$ 就是原封不动直接加在 $z^{(k+1)}$ 上的，所以 $\frac{\partial z^{(k+1)}}{\partial b^{(k)}} = I$（单位矩阵）。由链式法则：</p>
+                $$\frac{\partial L}{\partial b^{(k)}} = \left(\frac{\partial z^{(k+1)}}{\partial b^{(k)}}\right)^\top \frac{\partial L}{\partial z^{(k+1)}} = I \cdot \delta^{(k+1)} = \mathbf{\delta^{(k+1)}}!$$
+                <p>它压根不需要任何其他层的权重或激活值，只用 $\delta^{(k+1)}$ 本身就够了！</p>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">判断 7：对于单个标准 2D 卷积层，如果把输入特征图的空间维度（高度 $H$ 和宽度 $W$）都翻倍，同时保持输入/输出通道数与卷积核大小不变，那么该卷积层的可训练参数总量也会随之增加。</div>
+              <div class="a"><div class="a-body">
+                <p><strong>答案：× 错误。</strong></p>
+                <p><strong>解析（对应第 12 讲核心公式！）</strong>：CNN 靠的是<strong>权重共享</strong>——同一组卷积核从头滑到尾扫描整张图！标准 2D 卷积层的参数总量严格为：</p>
+                $$\#\text{Params} = C_{\text{out}} \times \bigl(C_{\text{in}} \times K_H \times K_W + 1\bigr).$$
+                <p>公式里<strong>完全没有出现 $H_{\text{in}}$ 和 $W_{\text{in}}$</strong>！输入图片放大 100 倍，输出特征图会跟着变大、计算量会增加，但可训练参数量<strong>纹丝不动，一个都不会增加</strong>！（注：如果换作全连接层 MLP，参数量才会暴增！）</p>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">判断 8：在深度神经网络的高维非凸优化中，“训练困难主要是因为损失函数存在大量糟糕的局部最小值（bad local minima）”这一传统说法并不准确。</div>
+              <div class="a"><div class="a-body">
+                <p><strong>答案：✓ 正确。</strong></p>
+                <p><strong>解析（对应第 10–11 讲图 17！）</strong>：注意题干说的是“这一说法<strong>并不准确</strong>”，所以要判 <strong>✓ 正确</strong>！现代高维优化理论表明：在数百万维的参数空间里，要求某一点在所有维度上同时向上翘（成为高损失的糟糕局部极小值）的概率几乎为 $0$；高维非凸空间中占绝对主导的临界点其实是<strong>大量鞍点（Saddle Points）</strong>，而不是糟糕的局部最小值。</p>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">判断 9：在强化学习（RL）中，智能体通过与环境不断交互采集到的样本数据，不天然满足经典监督学习中的独立同分布（i.i.d.）假设。</div>
+              <div class="a"><div class="a-body">
+                <p><strong>答案：✓ 正确。</strong></p>
+                <p><strong>解析（对应第 13–14 讲图 2！）</strong>：强化学习采集的是一条连续的交互轨迹 $(s_0, a_0, r_0, s_1, a_1, r_1, \dots)$：① 相邻时刻的状态 $s_{t+1}$ 直接由上一刻的 $(s_t, a_t)$ 转移而来，<strong>不独立</strong>（强时间相关性）；② 随着训练中策略 $\pi_\theta$ 不断进化，智能体访问到的状态分布也会跟着改变，<strong>不同分布</strong>。因此 RL 样本绝非 i.i.d.！</p>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">判断 10：对任意实数数据矩阵执行主成分分析（PCA），如果前两个主成分方向（对应最大和第二大特征值）都是唯一确定的，那么这两个主成分方向必然互相正交。</div>
+              <div class="a"><div class="a-body">
+                <p><strong>答案：✓ 正确。</strong></p>
+                <p><strong>数学证明</strong>：PCA 求解的是样本协方差矩阵 $\Sigma = \frac{1}{n}XX^\top$ 的特征向量。显然 $\Sigma^\top = \Sigma$ 是一个<strong>实对称矩阵</strong>。由线性代数谱定理：实对称矩阵对应于<strong>不同特征值</strong>（题目说前两个主成分唯一确定，意味着 $\lambda_1 &gt; \lambda_2$ 互不相等）的特征向量必然严格正交，即 $w_1^\top w_2 = 0$！</p>
+              </div></div>
+            </div>
+
+            <!-- ==================== PART 3 ==================== -->
+            <div class="part-label">PART 3 · FALL 2026 期末练习题：六道计算与证明大题（零省略保姆级全解）</div>
+            <h2>三、六道计算与证明大题完整解答 <span class="src">期末样卷 P4–6</span></h2>
+
+            <div class="qa hidden">
+              <div class="q">大题 1（10 分）：在二分类 Logistic Regression 中，设标签 $y \in \{-1, +1\}$，正类条件概率模型为 $P(y=+1 \mid x; w) = \frac{1}{1+\exp(-w^\top x)}$。请用最大似然估计（MLE）推导其平均负对数似然损失，并证明它等价于 $L(w) = \frac{1}{N}\sum_{i=1}^N \log\bigl(1 + \exp(-y_i w^\top x_i)\bigr)$。</div>
+              <div class="a"><div class="a-body">
+                <p><strong>零基础四步满分证明</strong>：</p>
+                <ol>
+                  <li><strong>第一步：把 $y = +1$ 和 $y = -1$ 两种情况合并成一个统一概率公式！</strong>
+                    <ul>
+                      <li>当 $y = +1$ 时，由题设直接有：
+                        $$P(y = +1 \mid x; w) = \frac{1}{1 + \exp(-w^\top x)} = \frac{1}{1 + \exp(-y w^\top x)}.$$</li>
+                      <li>当 $y = -1$ 时，由概率之和为 $1$：
+                        $$P(y = -1 \mid x; w) = 1 - \frac{1}{1 + \exp(-w^\top x)} = \frac{\exp(-w^\top x)}{1 + \exp(-w^\top x)}.$$
+                        <strong>最关键的一步化简</strong>：分子分母同时乘以 $\exp(+w^\top x)$（利用 $e^{-u}\cdot e^{u} = 1$）：
+                        $$= \frac{1}{\exp(w^\top x) + 1} = \frac{1}{1 + \exp\bigl(-(-1) w^\top x\bigr)} = \frac{1}{1 + \exp(-y w^\top x)}!$$</li>
+                    </ul>
+                    <p>因此，不管 $y_i$ 取 $+1$ 还是 $-1$，条件概率都可以统一写成：$P(y_i \mid x_i; w) = \frac{1}{1 + \exp(-y_i w^\top x_i)}$。</p>
+                  </li>
+                  <li><strong>第二步：写出全数据集的条件似然函数</strong>。假设 $N$ 条样本 $\{(x_i, y_i)\}_{i=1}^N$ 独立同分布（i.i.d.），联合条件似然为各样本概率的连乘：
+                    $$\mathcal{L}(w) = \prod_{i=1}^N P(y_i \mid x_i; w) = \prod_{i=1}^N \frac{1}{1 + \exp(-y_i w^\top x_i)}.$$</li>
+                  <li><strong>第三步：取对数变连乘为连加，再加负号并除以 $N$</strong>。最大化似然 $\mathcal{L}(w)$ 等价于最大化对数似然 $\log \mathcal{L}(w)$，也等价于最小化平均负对数似然（Negative Log-Likelihood）：
+                    $$L(w) = -\frac{1}{N}\log \mathcal{L}(w) = -\frac{1}{N}\sum_{i=1}^N \log\!\left(\frac{1}{1 + \exp(-y_i w^\top x_i)}\right).$$</li>
+                  <li><strong>第四步：利用对数性质 $-\log(1/A) = \log A$ 收尾</strong>：
+                    $$L(w) = \frac{1}{N}\sum_{i=1}^N \log\bigl(1 + \exp(-y_i w^\top x_i)\bigr).\qquad \square$$</li>
+                </ol>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">大题 2（10 分）：对经验风险 $L(w) = \frac{1}{N}\sum_{i=1}^N L_i(w)$ 执行带 Weight Decay 的随机梯度下降（SGD）：$w_{t+1} = (1-\beta)w_t - \alpha g_t$（其中 $g_t$ 为随机梯度，$\alpha &gt; 0$ 为步长，$\beta &gt; 0$ 为衰减率）。证明该迭代过程等价于对带 $\ell_2$ 正则的目标 $G(w) = L(w) + \frac{\lambda}{2}\|w\|_2^2 = \frac{1}{N}\sum_{i=1}^N G_i(w)$ 做普通恒定步长 SGD，并明确写出单样本函数 $G_i(w)$ 与正则系数 $\lambda$。</div>
+              <div class="a"><div class="a-body">
+                <p><strong>零基础分步满分证明（直接对应第 12 讲图 5 课堂板书！）</strong>：</p>
+                <ol>
+                  <li><strong>第一步：构造单样本正则化损失 $G_i(w)$</strong>。为了把整个 $\ell_2$ 惩罚项平均分配到每一条样本上，对每个 $i \in \{1,\dots,N\}$ 定义：
+                    $$G_i(w) := L_i(w) + \frac{\lambda}{2}\|w\|_2^2.$$
+                    立刻检验平均值是否恰好等于 $G(w)$：
+                    $$\frac{1}{N}\sum_{i=1}^N G_i(w) = \frac{1}{N}\sum_{i=1}^N L_i(w) + \frac{1}{N}\sum_{i=1}^N \frac{\lambda}{2}\|w\|_2^2 = L(w) + \frac{\lambda}{2}\|w\|_2^2 = G(w).$$</li>
+                  <li><strong>第二步：计算 $G(w)$ 的随机梯度 $\tilde{g}_t$</strong>。利用向量求导公式 $\nabla_w\!\left(\frac{1}{2}\|w\|_2^2\right) = w$，无论第 $t$ 步随机抽中单条样本 $i_t$ 还是一个小批量 $B_t$，其随机梯度都是：
+                    $$\tilde{g}_t = \frac{1}{|B_t|}\sum_{i\in B_t} \nabla G_i(w_t) = \underbrace{\frac{1}{|B_t|}\sum_{i\in B_t} \nabla L_i(w_t)}_{g_t} + \lambda w_t = g_t + \lambda w_t.$$
+                    且容易验证其无偏性：$\E[\tilde{g}_t] = \E[g_t] + \lambda w_t = \nabla L(w_t) + \lambda w_t = \nabla G(w_t)$。</li>
+                  <li><strong>第三步：代入普通恒定步长 $\alpha$ 的 SGD 更新式并合并同类项</strong>：
+                    $$w_{t+1} = w_t - \alpha \tilde{g}_t = w_t - \alpha(g_t + \lambda w_t) = w_t - \alpha\lambda w_t - \alpha g_t = (1 - \alpha\lambda)w_t - \alpha g_t.$$</li>
+                  <li><strong>第四步：逐项对照系数给出最终答案</strong>。将上式与题设的 Weight Decay 更新式 $w_{t+1} = (1 - \beta)w_t - \alpha g_t$ 对比，令对应系数相等：
+                    $$1 - \alpha\lambda = 1 - \beta \;\Longrightarrow\; \mathbf{\lambda = \frac{\beta}{\alpha}}.$$
+                    代回第一步，得单样本损失函数为：
+                    $$\mathbf{G_i(w) = L_i(w) + \frac{\beta}{2\alpha}\|w\|_2^2}.\qquad \square$$</li>
+                </ol>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">大题 3（5 分）：给定 4 个二维数据点 $A(2,1),\; B(2,3),\; C(6,2),\; D(7,3)$，运行 $K = 2$ 的 K-Means 聚类算法，初始聚类中心设为 $c_1^{(0)} = A(2,1)$ 和 $c_2^{(0)} = D(7,3)$，请手算一次完整迭代后的两个新中心 $(x_1, y_1)$ 和 $(x_2, y_2)$。</div>
+              <div class="a"><div class="a-body">
+                <p><strong>零基础两步送分题详解</strong>：K-Means 的一次完整迭代永远由两步组成——<strong>① 按最近距离给每个点分班（Assignment）</strong>，<strong>② 算每个班所有成员的平均坐标当新班长（Update）</strong>。为免开根号，直接比较<strong>欧氏距离的平方</strong> $d^2 = (x - c_x)^2 + (y - c_y)^2$ 即可！</p>
+                <ol>
+                  <li><strong>Step 1（分配每个样本到最近的初始中心 $c_1^{(0)}=(2,1),\; c_2^{(0)}=(7,3)$）</strong>：
+                    <ul>
+                      <li>点 $A(2,1)$：到 $c_1$ 的 $d_1^2 = (2-2)^2+(1-1)^2 = 0$；到 $c_2$ 的 $d_2^2 = (2-7)^2+(1-3)^2 = 25+4 = 29 \implies$ 归入<strong>簇 1</strong>；</li>
+                      <li>点 $B(2,3)$：到 $c_1$ 的 $d_1^2 = (2-2)^2+(3-1)^2 = 0+4 = 4$；到 $c_2$ 的 $d_2^2 = (2-7)^2+(3-3)^2 = 25+0 = 25 \implies$ 归入<strong>簇 1</strong>；</li>
+                      <li>点 $C(6,2)$：到 $c_1$ 的 $d_1^2 = (6-2)^2+(2-1)^2 = 16+1 = 17$；到 $c_2$ 的 $d_2^2 = (6-7)^2+(2-3)^2 = 1+1 = 2 \implies$ 归入<strong>簇 2</strong>；</li>
+                      <li>点 $D(7,3)$：到 $c_1$ 的 $d_1^2 = 29$；到 $c_2$ 的 $d_2^2 = 0 \implies$ 归入<strong>簇 2</strong>。</li>
+                    </ul>
+                    <p>分簇结果：$C_1 = \{A(2,1),\; B(2,3)\}$，$C_2 = \{C(6,2),\; D(7,3)\}$。</p>
+                  </li>
+                  <li><strong>Step 2（计算每个簇的几何质心作为新中心）</strong>：
+                    $$(x_1, y_1) = \left(\frac{2 + 2}{2},\; \frac{1 + 3}{2}\right) = \mathbf{(2,\; 2)}, \qquad (x_2, y_2) = \left(\frac{6 + 7}{2},\; \frac{2 + 3}{2}\right) = \mathbf{(6.5,\; 2.5)}.$$</li>
+                </ol>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">大题 4（10 分）：对 5 个二维样本构成的矩阵 $\tilde{X} = \begin{bmatrix}1 &amp; 2 &amp; 3 &amp; 4 &amp; 5\\ 2 &amp; 1 &amp; 3 &amp; 5 &amp; 4\end{bmatrix}$（每列为 1 个样本）执行 PCA 降维至 1 维，请依次写出：① 中心化矩阵 $X$；② 样本协方差矩阵 $\Sigma = \frac{1}{n}XX^\top$；③ 最大特征值与对应的单位主成分方向 $w_1$；④ 5 个样本的一维投影值 $z$。</div>
+              <div class="a"><div class="a-body">
+                <p><strong>零基础四步保姆级手算</strong>：</p>
+                <ol>
+                  <li><strong>① 数据中心化（每行减掉该行的平均值！）</strong>：
+                    <ul>
+                      <li>第 1 行均值：$\bar{x}_1 = \frac{1 + 2 + 3 + 4 + 5}{5} = \frac{15}{5} = 3$；</li>
+                      <li>第 2 行均值：$\bar{x}_2 = \frac{2 + 1 + 3 + 5 + 4}{5} = \frac{15}{5} = 3$。</li>
+                    </ul>
+                    <p>两行所有元素全部减去 $3$，得到中心化矩阵（检查：每行之和必为 $0$！）：</p>
+                    $$X = \begin{bmatrix}-2 &amp; -1 &amp; 0 &amp; 1 &amp; 2\\ -1 &amp; -2 &amp; 0 &amp; 2 &amp; 1\end{bmatrix}.$$</li>
+                  <li><strong>② 计算样本协方差矩阵 $\Sigma = \frac{1}{5}XX^\top$</strong>：先算 $2\times 2$ 矩阵 $XX^\top$：
+                    <ul>
+                      <li>左上角（第 1 行与自己内积）：$(-2)^2 + (-1)^2 + 0^2 + 1^2 + 2^2 = 4 + 1 + 0 + 1 + 4 = 10$；</li>
+                      <li>右下角（第 2 行与自己内积）：$(-1)^2 + (-2)^2 + 0^2 + 2^2 + 1^2 = 1 + 4 + 0 + 4 + 1 = 10$；</li>
+                      <li>非对角元素（第 1 行与第 2 行内积）：$(-2)(-1) + (-1)(-2) + 0\cdot 0 + 1\cdot 2 + 2\cdot 1 = 2 + 2 + 0 + 2 + 2 = 8$。</li>
+                    </ul>
+                    <p>除以样本数 $n = 5$，得：</p>
+                    $$\Sigma = \frac{1}{5}\begin{bmatrix}10 &amp; 8\\ 8 &amp; 10\end{bmatrix} = \begin{bmatrix}2 &amp; 1.6\\ 1.6 &amp; 2\end{bmatrix}.$$</li>
+                  <li><strong>③ 求最大特征值 $\lambda_1$ 与单位特征向量 $w_1$</strong>：
+                    <p>解特征方程 $\det(\Sigma - \lambda I) = 0$：</p>
+                    $$(2 - \lambda)^2 - 1.6^2 = 0 \;\Longrightarrow\; 2 - \lambda = \pm 1.6 \;\Longrightarrow\; \mathbf{\lambda_1 = 3.6},\quad \lambda_2 = 0.4.$$
+                    <p>把最大特征值 $\lambda_1 = 3.6$ 代回齐次方程 $(\Sigma - 3.6 I)w = 0$：</p>
+                    $$\begin{bmatrix}-1.6 &amp; 1.6\\ 1.6 &amp; -1.6\end{bmatrix}\begin{bmatrix}u\\ v\end{bmatrix} = \begin{bmatrix}0\\ 0\end{bmatrix} \;\Longrightarrow\; -1.6u + 1.6v = 0 \;\Longrightarrow\; u = v.$$
+                    <p>取非零解 $(1, 1)^\top$，别忘了<strong>归一化为单位向量</strong>（除以模长 $\sqrt{1^2 + 1^2} = \sqrt{2}$！）：</p>
+                    $$w_1 = \begin{bmatrix}\frac{1}{\sqrt{2}}\\ \frac{1}{\sqrt{2}}\end{bmatrix} \quad \text{（注：取反方向 } -\begin{bmatrix}\frac{1}{\sqrt{2}}\\ \frac{1}{\sqrt{2}}\end{bmatrix} \text{ 在数学上同样满分！）}.$$</li>
+                  <li><strong>④ 计算 5 个样本的一维投影 $z = w_1^\top X$</strong>（把 $X$ 每一列的两个数相加再除以 $\sqrt{2}$！）：
+                    <ul>
+                      <li>样本 1：$\frac{-2 + (-1)}{\sqrt{2}} = -\frac{3}{\sqrt{2}}$；样本 2：$\frac{-1 + (-2)}{\sqrt{2}} = -\frac{3}{\sqrt{2}}$；样本 3：$\frac{0+0}{\sqrt{2}} = 0$；</li>
+                      <li>样本 4：$\frac{1+2}{\sqrt{2}} = \frac{3}{\sqrt{2}}$；样本 5：$\frac{2+1}{\sqrt{2}} = \frac{3}{\sqrt{2}}$。</li>
+                    </ul>
+                    $$z = \left(-\frac{3}{\sqrt{2}},\; -\frac{3}{\sqrt{2}},\; 0,\; \frac{3}{\sqrt{2}},\; \frac{3}{\sqrt{2}}\right) = \left(-\frac{3\sqrt{2}}{2},\; -\frac{3\sqrt{2}}{2},\; 0,\; \frac{3\sqrt{2}}{2},\; \frac{3\sqrt{2}}{2}\right).$$</li>
+                </ol>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">大题 5（10 分）：考虑下图所示的 2-2-1 神经网络，隐藏层使用 Sigmoid 激活函数 $\phi(x) = \frac{1}{1+e^{-x}}$，满足 $v_i^{(1)} = \phi(w_{i,1}^{(1)}x_1 + w_{i,2}^{(1)}x_2)$，输出层线性组合 $f = w_1^{(2)}v_1^{(1)} + w_2^{(2)}v_2^{(1)}$。(1) 证明 $\phi'(x) = \phi(x)(1 - \phi(x))$；(2) 给定输入 $x = (-1, 1)^\top$、真实标签 $y = 0.5$、损失 $L = \frac{1}{2}(f - y)^2$ 以及当前权重 $w_{1,1}^{(1)} = w_{1,2}^{(1)} = 0.5,\; w_{2,1}^{(1)} = w_{2,2}^{(1)} = -0.5,\; w_1^{(2)} = w_2^{(2)} = 1$，求偏导数 $\frac{\partial L}{\partial w_{1,1}^{(1)}}$。</div>
+              <div class="a"><div class="a-body">
+                <figure class="fig">
+                  <img src="../assets/figs/exam/p005.png" alt="期末样卷大题 5 的 2-2-1 神经网络拓扑与权重标号原图" loading="lazy">
+                  <figcaption><strong>样卷原图 1：大题 #5 的 2-2-1 神经网络结构与每条边对应的权重下标</strong> <span class="src">期末样卷 P5</span></figcaption>
+                </figure>
+                <div class="fig-explain">
+                  <strong>读图排错要点（图 1）：</strong>盯紧权重 $w_{1,1}^{(1)}$ 在图中的位置——它连接的是输入节点 $x_1$ 和上面的隐藏节点 $v_1^{(1)}$！这意味着 $w_{1,1}^{(1)}$ 只通过唯一一条路径 $w_{1,1}^{(1)} \to z_1^{(1)} \to v_1^{(1)} \to f \to L$ 影响最终损失 $L$（完全不经过下面的隐藏节点 $v_2^{(1)}$！但前向算总输出 $f$ 时两个隐藏节点都必须算出来！）。
+                </div>
+                <p><strong>(1) Sigmoid 导数证明（送分必背 3 行，对应第 10–11 讲图 13！）</strong>：记 $\phi(x) = (1 + e^{-x})^{-1}$，用复合求导法则：</p>
+                $$\phi'(x) = -(1 + e^{-x})^{-2} \cdot (-e^{-x}) = \frac{e^{-x}}{(1 + e^{-x})^2} = \frac{1}{1 + e^{-x}} \cdot \frac{e^{-x}}{1 + e^{-x}}.$$
+                <p>把第二项的分子写成 $(1 + e^{-x}) - 1$ 拆开：</p>
+                $$\frac{e^{-x}}{1 + e^{-x}} = \frac{(1 + e^{-x}) - 1}{1 + e^{-x}} = 1 - \frac{1}{1 + e^{-x}} = 1 - \phi(x).$$
+                <p>因此立得 <strong>$\phi'(x) = \phi(x)\bigl(1 - \phi(x)\bigr)$</strong>。$\square$</p>
+                <p><strong>(2) 完整前向传播 + 反向传播链式求导</strong>：</p>
+                <ol>
+                  <li><strong>前向传播（把所有中间量算清存好！）</strong>：
+                    <ul>
+                      <li>上面隐藏节点：$z_1^{(1)} = w_{1,1}^{(1)}x_1 + w_{1,2}^{(1)}x_2 = 0.5\times(-1) + 0.5\times 1 = \mathbf{0} \implies v_1^{(1)} = \phi(0) = \frac{1}{1 + e^0} = \mathbf{0.5}$；</li>
+                      <li>下面隐藏节点：$z_2^{(1)} = w_{2,1}^{(1)}x_1 + w_{2,2}^{(1)}x_2 = (-0.5)\times(-1) + (-0.5)\times 1 = \mathbf{0} \implies v_2^{(1)} = \phi(0) = \mathbf{0.5}$；</li>
+                      <li>最终输出：$f = w_1^{(2)}v_1^{(1)} + w_2^{(2)}v_2^{(1)} = 1\times 0.5 + 1\times 0.5 = \mathbf{1.0}$。</li>
+                    </ul>
+                  </li>
+                  <li><strong>反向传播（沿路径 $L \leftarrow f \leftarrow v_1^{(1)} \leftarrow z_1^{(1)} \leftarrow w_{1,1}^{(1)}$ 四段连乘！）</strong>：
+                    <ul>
+                      <li>$\frac{\partial L}{\partial f} = \frac{\partial}{\partial f}\!\left[\frac{1}{2}(f - y)^2\right] = f - y = 1.0 - 0.5 = \mathbf{0.5}$；</li>
+                      <li>$\frac{\partial f}{\partial v_1^{(1)}} = w_1^{(2)} = \mathbf{1}$；</li>
+                      <li>$\frac{\partial v_1^{(1)}}{\partial z_1^{(1)}} = \phi'(z_1^{(1)}) = v_1^{(1)}\bigl(1 - v_1^{(1)}\bigr) = 0.5\times(1 - 0.5) = \mathbf{0.25}$（直接复用第 (1) 问结论！）；</li>
+                      <li>$\frac{\partial z_1^{(1)}}{\partial w_{1,1}^{(1)}} = x_1 = \mathbf{-1}$。</li>
+                    </ul>
+                    <p>四段相乘即得最终答案：</p>
+                    $$\frac{\partial L}{\partial w_{1,1}^{(1)}} = 0.5 \times 1 \times 0.25 \times (-1) = \mathbf{-0.125}\;\left(-\frac{1}{8}\right)!$$</li>
+                </ol>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">大题 6（15 分）：(1) 将一张 $8(W)\times 12(H)\times 3$ 彩色图片展平送入含 12 个隐藏神经元、6 个输出神经元的 MLP（每层均含 bias），求可训练参数总量；(2) 将同一张图片送入单层 CNN（2 个 $3\times 3\times 3$ 卷积核，stride = 3, padding = 0，含 bias），求参数总量与输出维度 $(C_{\text{out}}, H_{\text{out}}, W_{\text{out}})$；(3) 对 $10\times 10\times 3$ 图片送入下方 PyTorch 代码 <code>CompleteCNN</code>（3 组「10 个 $1\times 1$ Conv + $2\times 2$ AvgPool」再展平接 10 节点全连接层），写出每层输出尺寸与参数量，验证总参数量为 370。</div>
+              <div class="a"><div class="a-body">
+                <figure class="fig">
+                  <img src="../assets/figs/exam/p006.png" alt="期末样卷大题 6(3) 的 CompleteCNN PyTorch 参考代码原图" loading="lazy">
+                  <figcaption><strong>样卷原图 2：大题 #6(3) 的 <code>CompleteCNN</code> 完整 PyTorch 源码与控制台打印结果 370</strong> <span class="src">期末样卷 P6</span></figcaption>
+                </figure>
+                <div class="fig-explain">
+                  <strong>读代码防坑要点（图 2）：</strong>注意三处极其容易算错的细节：① <code>nn.Conv2d(C_in, C_out, kernel_size=1, stride=1, padding=0, bias=True)</code> 是 $1\times 1$ 卷积，高宽不变但通道数会变，且<strong>每个输出通道都有 1 个 bias</strong>；② <code>nn.AvgPool2d(kernel_size=2)</code> 未写 stride 时默认 <code>stride = 2</code>，<strong>参数量为 0</strong>，且遇到奇数边长 $5$ 时按<strong>向下取整</strong> $\lfloor 5/2 \rfloor = 2$！③ 展平 <code>torch.flatten(x, 1)</code> 把 <code>(10, 1, 1)</code> 拉平为 10 维向量送入 <code>nn.Linear(10, 10, bias=True)</code>。
+                </div>
+                <p><strong>(1) MLP 总参数量计算</strong>：</p>
+                <ul>
+                  <li>先把彩色三维图片展平成一维向量，输入维 $d_{\text{in}} = 8 \times 12 \times 3 = \mathbf{288}$；</li>
+                  <li><strong>输入层 $\to$ 隐藏层</strong>（$288 \to 12$，含 bias）：$288 \times 12 + 12 = 3456 + 12 = \mathbf{3,468}$；</li>
+                  <li><strong>隐藏层 $\to$ 输出层</strong>（$12 \to 6$，含 bias）：$12 \times 6 + 6 = 72 + 6 = \mathbf{78}$；</li>
+                  <li><strong>MLP 总参数量</strong> $= 3,468 + 78 = \mathbf{3,546}$。</li>
+                </ul>
+                <p><strong>(2) 单层 CNN 参数量与输出特征图维度</strong>：</p>
+                <ul>
+                  <li><strong>参数量</strong>：共 $C_{\text{out}} = 2$ 个立体卷积核，每个核尺寸为 $3(C_{\text{in}})\times 3(K_H)\times 3(K_W)$ 外加 $1$ 个标量偏置：
+                    $$\#\text{Params} = 2 \times (3 \times 3 \times 3 + 1) = 2 \times (27 + 1) = 2 \times 28 = \mathbf{56}.$$
+                    （对比第 (1) 问的 3,546，直观感受 CNN 权重共享省了 60 多倍参数！）</li>
+                  <li><strong>输出维度 $(C_{\text{out}}, H_{\text{out}}, W_{\text{out}})$</strong>（千万别把 $H=12$ 和 $W=8$ 写反！）：
+                    <ul>
+                      <li>通道数：$C_{\text{out}} = \mathbf{2}$；</li>
+                      <li>高度：$H_{\text{out}} = \left\lfloor\frac{12 - 3 + 0}{3}\right\rfloor + 1 = \lfloor 9/3 \rfloor + 1 = 3 + 1 = \mathbf{4}$；</li>
+                      <li>宽度：$W_{\text{out}} = \left\lfloor\frac{8 - 3 + 0}{3}\right\rfloor + 1 = \lfloor 5/3 \rfloor + 1 = 1 + 1 = \mathbf{2}$；</li>
+                    </ul>
+                    故输出特征图维度为 <strong>$(2,\; 4,\; 2)$</strong>。</li>
+                </ul>
+                <p><strong>(3) <code>CompleteCNN</code> 逐层尺寸与参数量拆解（验证 370）</strong>：初始输入形状 $(3, 10, 10)$：</p>
+                <ul>
+                  <li><strong>第 1 组</strong>：<code>Conv2d(3, 10, K=1, S=1, P=0)</code> $\to$ 输出 $(10, 10, 10)$，参数 $= 10 \times (3\times 1\times 1 + 1) = \mathbf{40}$；接着 <code>AvgPool2d(2)</code> $\to$ 输出 $(10, 5, 5)$，参数 $= \mathbf{0}$；</li>
+                  <li><strong>第 2 组</strong>：<code>Conv2d(10, 10, K=1, S=1, P=0)</code> $\to$ 输出 $(10, 5, 5)$，参数 $= 10 \times (10\times 1\times 1 + 1) = \mathbf{110}$；接着 <code>AvgPool2d(2)</code> $\to$ 高宽 $\lfloor 5/2 \rfloor = 2$，输出 $(10, 2, 2)$，参数 $= \mathbf{0}$；</li>
+                  <li><strong>第 3 组</strong>：<code>Conv2d(10, 10, K=1, S=1, P=0)</code> $\to$ 输出 $(10, 2, 2)$，参数 $= 10 \times (10\times 1\times 1 + 1) = \mathbf{110}$；接着 <code>AvgPool2d(2)</code> $\to$ 高宽 $\lfloor 2/2 \rfloor = 1$，输出 $(10, 1, 1)$，参数 $= \mathbf{0}$；</li>
+                  <li><strong>展平与全连接层</strong>：$(10, 1, 1)$ 展平为 $10\times 1\times 1 = 10$ 维向量，送入 <code>Linear(10, 10, bias=True)</code>，参数 $= 10 \times 10 + 10 = \mathbf{110}$；</li>
+                  <li><strong>全部累加验收</strong>：$40 + 0 + 110 + 0 + 110 + 0 + 110 = \mathbf{370}$！与图 2 代码运行输出分毫不差！$\square$</li>
+                </ul>
+              </div></div>
+            </div>
+
+            <!-- ==================== PART 4 ==================== -->
+            <div class="part-label">PART 4 · HW1 &amp; HW2 高频理论考点速览</div>
+            <h2>四、作业经典题与易迁移考点精华 <span class="src">HW1 + HW2</span></h2>
+
+            <table>
+              <thead>
+                <tr><th>来源</th><th>核心题型</th><th>一句话结论与考场手算关键</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><strong>HW1 P1</strong></td><td>4L/3L 水壶搜索</td><td>等代价 BFS 最少 4 步即可达目标 $y=2$：$(0,0)\to(0,3)\to(3,0)\to(3,3)\to(4,2)$；若倒水代价不等必须改用 UCS。</td></tr>
+                <tr><td><strong>HW1 P2</strong></td><td>高斯/Laplace MLE + 三点回归</td><td>$(0,1),(1,2),(2,2)$ 最小二乘解得 $\hat{y} = \frac{7}{6} + \frac{1}{2}t$，$\text{MSE}=\frac{1}{18},\; R^2=\frac{3}{4}$；高斯噪声 $\iff$ MSE，Laplace 噪声 $\iff$ MAE。</td></tr>
+                <tr><td><strong>HW1 P3–5</strong></td><td>二次型凸性 + GD 下降引理</td><td>$Q\succeq \mu I$ 强凸、$Q\preceq LI$ 光滑；GD 稳定步长 $0 &lt; \eta &lt; 2/L$；非凸驻点 $O(1/\epsilon^2)$、凸函数 $O(1/\epsilon)$、强凸线性收敛 $(1-\mu/L)^T$。</td></tr>
+                <tr><td><strong>HW1 P6</strong></td><td>Ridge / LASSO / PGD</td><td>正交设计 $X^\top X=I$ 时 Ridge $w_j^*=\frac{z_j}{1+\lambda}$，LASSO 为软阈值 $w_j^*=\mathcal{S}_\lambda(z_j)$；高度相关特征 Ridge 平摊权重、LASSO 稀疏选一弃一。</td></tr>
+                <tr><td><strong>HW2 P1 &amp; B1</strong></td><td>Softmax 稳定化与梯度</td><td>$z=(1000, 1000+\ln 2, 1000+\ln 3)$ 同减最大值 1000 防溢出，得 $p=(\frac{1}{6}, \frac{2}{6}, \frac{3}{6})$，$\ell = -\ln\frac{1}{3} = \ln 3$；交叉熵梯度 $\nabla_z \ell = p - y$。</td></tr>
+                <tr><td><strong>HW2 P2</strong></td><td>8 样本 ROC 与 AUC</td><td>3 正 5 负按打分降序 $y=[1,0,1,0,1,0,0,0]$，正类排在负类前的有序对占比 $\text{AUC} = \frac{5+4+3}{3\times 5} = \frac{12}{15} = \mathbf{0.80}$！</td></tr>
+                <tr><td><strong>HW2 P4</strong></td><td>决策树 ID 切分与熵非负</td><td>ID 列 8 路切分 $\Gain = \Ent(D)$ 最大但分裂信息 $\text{IV}=\log_2 8=3$ 极大拉低增益率；信息增益非负由熵的凹性 + Jensen 不等式证。</td></tr>
+                <tr><td><strong>HW2 P5 &amp; B2</strong></td><td>Bootstrap 与相关性方差</td><td>袋外未抽中率 $(1-1/N)^N \to 1/e \approx 36.8\%$（抽中 $63.2\%$）；$\Var(\bar{F}_m) = \rho\sigma^2 + \frac{1-\rho}{m}\sigma^2$（$\sigma^2=9,\rho=1/3$ 时下界为 $3$，无论加多少树都压不进 $2$）。</td></tr>
+                <tr><td><strong>HW2 P6–7</strong></td><td>K-Means 轮廓系数 &amp; PCA</td><td>轮廓系数 $s=(b-a)/\max(a,b) \in [-1,1]$；仅中心化不能消除量纲差异（如米 vs 毫米），PCA 前须标准化（StandardScaler）。</td></tr>
+              </tbody>
+            </table>
+
+            <!-- ==================== PART 5 ==================== -->
+            <div class="part-label">PART 5 · A4 CHEATSHEET 核心公式一页纸</div>
+            <h2>五、考前 A4 纸必抄公式精华 <span class="src">全学期浓缩</span></h2>
+            <div class="recap">
+              <div class="card">
+                <h4>搜索、回归与优化（Lec02–05）</h4>
+                <p>A*：$f=g+h$，可容许 $h\le h^*$，一致 $h(n)\le c+h(n')$；<br>
+                正规方程：$w^*=(X^\top X)^{-1}X^\top y$；Ridge：$(X^\top X+\lambda I)^{-1}X^\top y$；<br>
+                GD 步长：$0 &lt; \eta &lt; 2/L$，$\eta=1/L$ 下强凸线性 $(1-\mu/L)^T$，凸 $O(1/T)$，非凸 $\|\nabla f\|^2 \le \frac{2L\Delta}{T}$；<br>
+                软阈值：$\mathcal{S}_{\gamma}(v) = \sign(v)\max(|v|-\gamma,0)$。</p>
+              </div>
+              <div class="card">
+                <h4>分类、SVM、树与无监督（Lec06–09）</h4>
+                <p>Logistic($\pm 1$)：$\frac{1}{N}\sum\log(1+e^{-y_i w^\top x_i})$；Softmax 梯度：$p-y$；<br>
+                SVM 间隔宽 $\frac{2}{\|w\|}$，互补松弛 $\lambda_i[1-y_i(w^\top x_i+b)]=0$；<br>
+                Gini $1-\sum p_k^2 \ge 0$；Bootstrap $63.2\%$；$\Var(\bar{F}_m)=\rho\sigma^2+\frac{1-\rho}{m}\sigma^2$；<br>
+                PCA：中心化 $\to \Sigma=\frac{1}{n}XX^\top \to \Sigma w=\lambda w \to z=w^\top X$。</p>
+              </div>
+              <div class="card">
+                <h4>深度学习与 CNN（Lec10–12）</h4>
+                <p>Sigmoid 导数：$\phi(1-\phi)$；BP：$\delta^{(l)}=\phi'(z^{(l)})\odot((W^{(l+1)})^\top \delta^{(l+1)})$，$\partial L/\partial b^{(k)}=\delta^{(k+1)}$；<br>
+                Xavier $\frac{2}{m_{l-1}+m_l}$，He $\frac{2}{m_{l-1}}$；SGD Weight Decay $\lambda = \beta/\alpha$，AdamW <strong>不等价</strong>于 $\ell_2$；<br>
+                Conv2d 尺寸：$\lfloor(H-K+2P)/S\rfloor+1$；参数：$C_{\text{out}}(C_{\text{in}}K_HK_W+1)$；Pool 0 参数。</p>
+              </div>
+              <div class="card">
+                <h4>RL 与 Transformer / LLM（Lec13–18）</h4>
+                <p>MDP 策略数 $|A|^{|S|}$；策略评估 $V^\pi=(I-\gamma P^\pi)^{-1}R^\pi$；Bellman 算子 $\gamma$-压缩 $\|\mathcal{T}V'-\mathcal{T}V\|_\infty\le\gamma\|V'-V\|_\infty$；PI 有限步收敛；REINFORCE：$\theta \leftarrow \theta + \beta \sum u_t \nabla_\theta\ln\pi(a_t\mid s_t)$；<br>
+                Attention：$\softmax(QK^\top/\sqrt{d_k})V$；因果掩码须在 Softmax <strong>前</strong>置 $-\infty$；MHA 参数 $4d^2$（与 $h$ 无关）；每层 Transformer $\approx 12d^2$；MicroGPT $= 4,192$；FLOPs $C \approx 6ND$；Chinchilla $D \approx 20N$。</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

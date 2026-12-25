@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>03 机器学习基础与线性回归 · 人工智能讲义</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/mathjax-config.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <script src="../assets/nav-data.js"></script>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/app.js"></script>
+  <script defer src="../assets/widgets.js"></script>
+</head>
+<body>
+  <div class="VPDocLayout">
+    <main class="VPDocMain">
+      <div class="VPDocContainer">
+        <div class="content-container">
+          <article class="vp-doc">
+            <div class="lec-kicker">ARTIFICIAL INTELLIGENCE · LECTURE 03</div>
+            <h1>机器学习基础与线性回归（零基础详讲版）</h1>
+            <p class="lead">
+              从本讲起，我们正式跨入数据驱动的机器学习世界（课程 Part 2）！即使你对概率论、凸优化和矩阵求导几乎零基础，也完全不用紧张——本讲以最经典常青的<strong>线性回归（Linear Regression）</strong>为抓手，配上 <strong>12 张满宽高清原课件与课堂手写板书</strong>，把老师在笔记本纸上写下的每一行红蓝笔推导逐行拆开讲透：从“画一条最合身的直线”出发，一步步看懂为什么高斯噪声的极大似然估计（MLE）恰好推出最小二乘法、怎么把标量求和打包成向量范数、为什么凸函数只需令导数为 0，以及怎样用矩阵链式法则干净利落地推出闭式正规方程。
+            </p>
+            <div class="chips">
+              <span class="chip">来源：Lec03-FA26-ML-LR Annotated.pdf（86 页）</span>
+              <span class="chip">收录 12 张满宽高清原图与手写板书逐行翻译</span>
+              <span class="chip">1 个交互演示</span>
+              <span class="chip">零基础精读约 55 分钟</span>
+            </div>
+            <div class="ctrl">
+              <button class="btn" id="toggleAllQA" type="button">展开全部答案</button>
+              <span class="ctrl-legend">关联 <strong>HW1 Problem 2 &amp; 3</strong> · <strong>期末判断题 #2</strong> · 点击任意大图可进一步全屏放大</span>
+            </div>
+
+            <p><strong>本讲结构</strong> <span class="src">P3–86</span>：① 机器学习三大范式、有监督学习契约与 i.i.d. 假设 → ② 线性回归建模（最小二乘、特征线性化与两种矩阵记号）→ ③ 高斯噪声 MLE 两页手写板书全证（及 Laplace 噪声 MAE 对比）→ ④ 标量求和改写为向量 2-范数板书 → ⑤ 凸函数割线几何、3D 等高线与全局最优性 → ⑥ 矩阵微积分链式法则手写板书、正规方程手算实战与梯度下降初探。</p>
+
+            <!-- ==================== PART 1 ==================== -->
+            <div class="part-label">PART 1 · 走进机器学习：三大范式与有监督学习</div>
+            <h2>3.1 监督学习、无监督学习、强化学习与 i.i.d. 假设 <span class="src">P6–14</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：把三种机器学习想象成“学生备考的三种方式”</div>
+              <ul>
+                <li><strong>监督学习（Supervised Learning）</strong>：刷<strong>带标准答案的习题册</strong>！每道历史题给你题干（<strong>特征 $x$</strong>，比如房屋面积、地段）和标准答案（<strong>标签 $y$</strong>，比如成交价），电脑通过刷题总结出解题公式，将来遇到新题就能预测答案。</li>
+                <li><strong>无监督学习（Unsupervised Learning）</strong>：给你一堆<strong>没有标准答案</strong>的原始资料（只有特征 $x$，没有标签 $y$），电脑靠自己观察相似性把它们分门别类（聚类，如 K-Means）或提炼出核心浓缩维度（降维，如 PCA）。</li>
+                <li><strong>强化学习（Reinforcement Learning）</strong>：像打电子游戏通关——没人告诉你每一步的标准按键，智能体自己去环境里试错交互，走得好给正奖励、撞墙扣分，目标是学会一套让<strong>累积总分最高</strong>的策略！</li>
+              </ul>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec03/p008.png" alt="机器学习三大范式分类表与老师红笔标注" loading="lazy">
+              <figcaption><strong>图 1：课堂标注——机器学习三大范式全景对比，老师红笔点明 <code>feature</code>（特征）与 <code>label</code>（标准答案）</strong> <span class="src">P8</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写标注逐行精讲（图 1：一眼分清三大范式的数学输入与目标）</div>
+              <ol>
+                <li><strong>先看监督学习（红圈 + 红勾 ✓）</strong>：训练集写成 $\{(\mathbf{x}^{(n)}, y^{(n)})\}_{n=1}^N$（共 $N$ 个样本）。老师用红箭头指向输入向量 $\mathbf{x}^{(n)}$ 写下 <code>feature</code>（特征，也就是用来做判断的线索），用红色双箭头指向 $y^{(n)}$ 写下 <code>label</code>（标签），并继续拉出红箭头翻译成大白话 <code>answer / truth.</code>（标准答案/真值）！目标就是学一个预测映射 $y = f(\mathbf{x})$ 或条件概率 $p(y \mid \mathbf{x})$。</li>
+                <li><strong>再看无监督学习（红圈 + 红勾 ✓）</strong>：老师在训练集 $\{\mathbf{x}^n\}_{n=1}^N$ 下面画了红波浪线——<strong>注意这里没有 $y$！</strong>目标是直接理解数据自身的分布 $p(\mathbf{x})$ 或低维结构。</li>
+                <li><strong>最后看强化学习（红圈）</strong>：数据不再是静态样本，而是智能体与环境交互产生的轨迹 $\tau$ 与累积奖励 $G_\tau$，目标是最大化期望总回报 $\E_\tau[G_\tau]$（将在 Lec13–14 详讲）。</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec03/p014.png" alt="Stanford CS229 有监督学习标准定义与老师红笔改写 f" loading="lazy">
+              <figcaption><strong>图 2：课堂标注——有监督学习的标准数学契约（CS229），老师将预测函数统一改写为更直观的 $f: \mathcal{X} \to \mathcal{Y}$</strong> <span class="src">P14</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写标注精讲（图 2：训练集、预测函数与“泛化”终极目标）</div>
+              <ol>
+                <li><strong>看三处红笔改写 <code>h → f</code></strong>：Stanford CS229 原讲义习惯把预测函数叫“假设（<code>hypothesis</code>，红波浪线）”并记为 $h$；为了和大家最熟悉的数学函数写法保持一致，老师把三处 $h$ 全用红笔改成了 $f$，并用红框框出 <code>prediction function</code>（预测函数）：它把输入空间 $\mathcal{X}$（图片、文本、房产信息）映射到输出空间 $\mathcal{Y}$（猫/非猫、仇恨言论/正常、房价数值）。</li>
+                <li><strong>看最后两行（整门机器学习的灵魂！）</strong>：训练集（<code>training set</code>，红波浪线）只是我们手里用来练兵的有限样本；真正衡量 $f$ 好不好的标准，不是把训练题死记硬背考满分，而是把学出来的 $f$ 用在<strong>从未见过的新数据（<em>new data not in the training set</em>）</strong>上也能预测得准——这就是<strong>泛化能力（Generalization）</strong>！</li>
+                <li><strong>基石假设：独立同分布（i.i.d.）<span class="src">P13</span></strong>：为什么在训练题上学到的规律能用到新考题上？前提是所有样本都<strong>相互独立</strong>，且来自<strong>同一个概率分布</strong>（就像平时模拟卷和期末真题来自同一份考纲，且每道题互不泄题）！</li>
+              </ol>
+            </div>
+
+            <!-- ==================== PART 2 ==================== -->
+            <div class="part-label">PART 2 · 线性回归与高斯噪声 MLE 两页完整板书</div>
+            <h2>3.2 最小二乘法（OLS）与“线性回归到底对谁线性？” <span class="src">P16–23</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：怎么在散点群里画一条“最合身”的直线？</div>
+              <p>假设你收集了一批员工的“工作年限 $x_i$”和“年薪 $y_i$”，点在坐标纸上大致排成一条斜向上的带子。你想画一条直线 $\hat{y} = w x + b$（其中 $w$ 是斜率、$b$ 是截距）来预测未来新员工的薪水。对第 $i$ 个样本，真实值 $y_i$ 和直线预测值 $\hat{y}_i$ 之间的竖直落差 $r_i = y_i - \hat{y}_i$ 叫做<strong>残差（Residual）</strong>。</p>
+              <p>怎么给整条直线的“糟糕程度”打总分？如果直接把残差相加，正负误差会互相抵消（一个高估 10 万、一个低估 10 万，加起来竟是 0！）。最经典的做法是把每个残差<strong>先平方（消除正负且平滑可导）再求和取平均</strong>，寻找让总平方误差最小的直线——这就是高斯和勒让德在两百年前创立的<strong>最小二乘法（Ordinary Least Squares, OLS）</strong>！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec03/p016.png" alt="工作年限与薪水线性散点图与老师红笔拟合直线" loading="lazy">
+              <figcaption><strong>图 3：课堂标注——Kaggle 工作年限与薪水散点图，老师红笔勾出横纵坐标并徒手画出上升拟合直线</strong> <span class="src">P16</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写标注精讲（图 3：一元线性回归的直观图像）</div>
+              <p>右侧散点图里，老师用红圈标出横轴 <code>Years</code>（特征 $x$：工作年限）和纵轴 <code>Salary</code>（标签 $y$：年薪），并用一条笔直的<strong>红色斜线</strong>穿过蓝色数据点中心，直观演示了“几乎所有点沿着一条上升直线分布”。物理里的欧姆定律（电压-电流 $U=IR$）也是经典的线性关系。</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec03/p022.png" alt="抛物线散点图与篮球投篮轨迹原课件图" loading="lazy">
+              <figcaption><strong>图 4：经典思维转折——数据明显弯成了 U 形抛物线（像篮球投篮轨迹），还能用“线性回归”吗？</strong> <span class="src">P22</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 4，超高频概念考点！）：</strong>面对图 4 里弯成抛物线的蓝色散点和篮球轨迹，很多零基础同学第一反应是“弯的肯定不能用线性回归”——<strong>大错特错！</strong>
+              <p>请死死记住：<strong>“线性回归”里的“线性”，指的是模型关于待求参数（权重 $w$）是线性的，而不是要求关于原始输入 $x$ 是线性的！</strong></p>
+              <p>对于抛物线 $y \approx a x^2 + b x + c$，原始特征 $x$ 是已知数字，真正未知待求的是参数向量 $w = (a, b, c)^\top$！只要我们提前手工算出新特征向量 $\phi(x) = (x^2, x, 1)^\top$，模型就变成了 $w^\top \phi(x) = a\cdot(x^2) + b\cdot(x) + c\cdot 1$——关于 $(a,b,c)$ <strong>百分百是线性函数</strong>！因此直接套用最小二乘（对应 P23 课堂 Quiz 选 <strong>A</strong>）：
+                $$\min_{a,b,c} \sum_{i=1}^n (y_i - a x_i^2 - b x_i - c)^2$$
+                就能完美拟合出图中的红色抛物线！这就是传统机器学习中大名鼎鼎的<strong>特征工程 / 基函数扩展</strong>。</p>
+            </div>
+
+            <div class="box warn">
+              <div class="box-h"><span class="tag">考前防晕提醒</span><span>矩阵写法的两种排法：每行一个样本 vs 每列一个样本！</span><span class="src">P20, P40, HW1 P2</span></div>
+              <p>为了不再单独写截距 $b$，我们把常数 $1$ 拼进每个样本的特征里，把 $b$ 拼进参数向量里。做题时务必先看清矩阵 $X$ 的维度，免得把转置写反：</p>
+              <ul>
+                <li><strong>作业（HW1）与 Sklearn 代码习惯（每行为 1 个样本）</strong>：设计矩阵 $X \in \R^{n\times p}$ 的第 $i$ 行是样本 $x_i^\top$，参数 $w \in \R^p$，预测 $\hat{y} = Xw$，损失 $L(w) = \frac{1}{2n}\|Xw - y\|_2^2$，梯度 $\nabla L(w) = \frac{1}{n}X^\top(Xw - y)$；</li>
+                <li><strong>Lec03 课件部分页习惯（每列为 1 个样本）</strong>：数据矩阵 $\mathbf{X} \in \R^{(d+1)\times n}$ 的第 $i$ 列是样本 $\hat{x}_i$，预测 $\hat{y} = \mathbf{X}^\top w$，损失 $\frac{1}{2n}\|\mathbf{Y} - \mathbf{X}^\top w\|_2^2$，梯度 $\frac{1}{n}\mathbf{X}(\mathbf{X}^\top w - \mathbf{Y})$。</li>
+              </ul>
+              <p>两者只是把数据矩阵横着放还是竖着放的区别，数学本质<strong>完全等价</strong>！</p>
+            </div>
+
+            <h2>3.3 统计学深度视角：为什么偏偏用“平方误差”？高斯 MLE 板书全证 <span class="src">P26–39</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：用“倒推最可能发生的故事”（极大似然估计 MLE）解释平方误差！</div>
+              <p>零基础同学常会追问：“为什么最小二乘非要用<strong>平方</strong> $(y_i-\hat{y}_i)^2$？用绝对值 $|y_i-\hat{y}_i|$ 或者四次方不行吗？” 统计学给出了一个美到令人起鸡皮疙瘩的答案：</p>
+              <p>现实数据不可能严丝合缝落在一条直线上，因为总有无数微小随机干扰（测量误差、天气、心情……），写成 $y_i = w^\top x_i + b + \varepsilon_i$。由概率论里的<strong>中心极限定理（CLT）</strong>，大量微小独立随机噪声加在一起，天然服从<strong>正态（高斯）分布</strong> $\varepsilon_i \sim \mathcal{N}(0, \sigma^2)$！</p>
+              <p>接下来祭出统计学头号大杀器——<strong>极大似然估计（Maximum Likelihood Estimation, MLE）</strong>：既然眼前这 $n$ 组真实数据 $(x_1,y_1),\dots,(x_n,y_n)$ 已经实实在在发生了，那我们就挑一组参数 $(w, b)$，使得<strong>“在这组参数下，恰好观测到眼前这批数据的联合概率（似然）最大”</strong>！下面请跟着老师的两页纯手写笔记本板书，亲眼见证高斯密度里的平方项是如何一步步变身最小二乘法的！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec03/p030.png" alt="正态分布概率密度 PDF 与累积分布 CDF 曲线原图" loading="lazy">
+              <figcaption><strong>图 5：温习正态分布 $\mathcal{N}(\mu, \sigma^2)$——左图钟形概率密度 $p(x)$，右图 S 形累积分布 $F(x)$</strong> <span class="src">P29</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 5）：</strong>正态分布由两个参数完全决定——决定钟形山峰中心位置的<strong>均值 $\mu$</strong>，以及决定山峰胖瘦（数据离散程度）的<strong>标准差 $\sigma$</strong>（方差为 $\sigma^2$）。左图钟形曲线的数学公式就是：
+              $$p(x) = \frac{1}{\sqrt{2\pi}\sigma}\exp\!\left(-\frac{(x - \mu)^2}{2\sigma^2}\right).$$
+              注意分子上的 $(x-\mu)^2$：离中心 $\mu$ 越近，指数越接近 $0$，密度 $p(x)$ 越高；越往左右两侧偏离，平方项迅速变大导致密度呈指数级断崖下降！右图 $F(x) = \P(X \le x)$ 则是把左图从 $-\infty$ 积分到 $x$ 的面积，所以在中心 $x=\mu$ 处恰好占一半面积 $0.5$，向右渐近于 $1$。
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec03/p038.png" alt="高斯条件似然函数构建完整手写板书上页" loading="lazy">
+              <figcaption><strong>图 6：纯手写板书（上）——从单样本高斯密度 $p(y_i\mid x_i; w,b)$ 连乘出联合似然 $L(w,b)$ 与 MLE 目标</strong> <span class="src">P38</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 6：逐行翻译 5 行红蓝笔推导！）</div>
+              <ol>
+                <li><strong>红笔第 1 行（概率模型假设）</strong>：$y_i \sim \mathcal{N}(w^\top x_i + b,\; \sigma^2)$ —— 给定特征 $x_i$，真实标签 $y_i$ 围绕线性预测均值 $\mu_i = w^\top x_i + b$ 呈方差为 $\sigma^2$ 的正态波动。</li>
+                <li><strong>红笔第 2 行（套入图 5 的高斯密度公式）</strong>：把 $\mu$ 换成 $w^\top x_i + b$，立刻写出单个样本的条件概率密度：
+                  $$p(y_i \mid x_i; w, b) = \frac{1}{\sqrt{2\pi}\sigma}\exp\!\left(-\frac{\bigl(y_i - (w^\top x_i + b)\bigr)^2}{2\sigma^2}\right).$$</li>
+                <li><strong>红笔第 3 行（构建联合似然函数 $L(w,b)$）</strong>：因为 $n$ 个训练样本彼此<strong>独立</strong>（i.i.d.），它们同时出现的联合概率就等于各自概率的<strong>连乘</strong>（看老师用<strong>黄色荧光笔</strong>重点高亮的连乘符号 $\prod_{i=1}^n$！）：
+                  $$L(w, b) = \prod_{i=1}^n \frac{1}{\sqrt{2\pi}\sigma}\exp\!\left(-\frac{\bigl(y_i - (w^\top x_i + b)\bigr)^2}{2\sigma^2}\right).$$
+                  特别看 $w, b$ 下方老师用蓝笔画的两个小箭头与单词 <strong><code>goal.</code></strong>——提醒大家：数据 $(x_i, y_i)$ 都是已知的死数字，我们真正要求解优化的变量是 $w$ 和 $b$！</li>
+                <li><strong>蓝笔第 4–5 行（写下 MLE 优化问题）</strong>：极大似然估计（<code>MLE</code>）就是要找使 $L(w,b)$ 最大的参数 $(w^*, b^*) = \argmax_{w,b} L(w,b)$，把第 3 行整个连乘式（蓝波浪线）抄进 $\argmax$ 里，准备进入下一页的化简！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec03/p039.png" alt="高斯 MLE 连划三刀等价化简为线性回归最小二乘手写板书下页" loading="lazy">
+              <figcaption><strong>图 7：纯手写板书（下）——帅气“连划三刀”等价化简，直接推导出线性回归 <code>L.R.</code> 最小二乘公式！</strong> <span class="src">P39</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 7：看懂老师的“三刀绝技”，一辈子忘不了！）</div>
+              <ol>
+                <li><strong>蓝笔第 1 行（利用指数运算法则 $\prod e^{A_i} = e^{\sum A_i}$）</strong>：把 $n$ 个相同的常数 $\frac{1}{\sqrt{2\pi}\sigma}$ 提到前面变成 $\left(\frac{1}{\sqrt{2\pi}\sigma}\right)^n$，把 $n$ 个 $\exp$ 相乘合并成一个 $\exp$ 里面求和（黄荧光笔再次点明优化变量是 $w, b$）：
+                  $$\argmax_{w,b} \left(\frac{1}{\sqrt{2\pi}\sigma}\right)^n \cdot \exp\!\left(-\sum_{i=1}^n \frac{\bigl(y_i - (w^\top x_i + b)\bigr)^2}{2\sigma^2}\right).$$
+                  接着看老师极其干脆地<strong>连划三刀</strong>（每一刀都不会改变取得最大值的参数位置 $(w^*, b^*)$！）：
+                  <ul>
+                    <li><strong>第一刀</strong>：划掉正数常数 $\left(\frac{1}{\sqrt{2\pi}\sigma}\right)^n$ —— 整个函数乘以一个正数，山峰横坐标纹丝不动；</li>
+                    <li><strong>第二刀</strong>：划掉严格单调递增函数 $\exp(\cdot)$ —— 等价于对整个式子取对数 $\ln$，让 $e^A$ 最大就等价于让指数 $A$ 最大；</li>
+                    <li><strong>第三刀</strong>：划掉正数分母 $2\sigma^2$ —— 除以一个正数常数，同样不改变极值点位置！</li>
+                  </ul>
+                </li>
+                <li><strong>第 2 行（红底方框高亮！）</strong>：三刀过后只剩下最大化 $-\sum_{i=1}^n \bigl(y_i - (w^\top x_i + b)\bigr)^2$。因为前面有个<strong>负号</strong>，“让一个数的相反数最大”完全等价于<strong>“让这个数本身最小”</strong>！于是老师用红笔把 <code>max</code> 改写成 <code>min</code>，得到：
+                  $$\Longleftrightarrow\; \argmin_{w,b} \sum_{i=1}^n \bigl(y_i - (w^\top x_i + b)\bigr)^2.$$</li>
+                <li><strong>红笔第 3 行（画龙点睛乘上 $\frac{1}{2n}$）</strong>：再给目标函数前面乘一个正数常数 $\frac{1}{2n}$（红圈圈出，依然不改变最优解！乘 $\frac{1}{n}$ 是为了算“平均误差”不受样本数膨胀影响，乘 $\frac{1}{2}$ 是为了待会儿求导时把平方落下来的 $2$ 正好约掉！），最终抵达老师用红箭头指向的 <strong><code>L.R.</code></strong>（线性回归标准目标函数）：
+                  $$\Longleftrightarrow\; \argmin_{w,b} \frac{1}{2n}\sum_{i=1}^n \bigl(y_i - (w^\top x_i + b)\bigr)^2.$$</li>
+              </ol>
+            </div>
+
+            <div class="box prin">
+              <div class="box-h"><span class="tag">HW1 P2b–c, e 核心拓展</span><span>高斯噪声 MLE $\iff$ MSE；Laplace 噪声 MLE $\iff$ MAE 与离群点敏感性</span><span class="src">P36–39, HW1 P2</span></div>
+              <p>如果我们把噪声假设从高斯分布换成尾巴更厚、峰值更尖的 <strong>Laplace 分布</strong> $\varepsilon_i \stackrel{\text{i.i.d.}}{\sim} \text{Laplace}(0, b)$（密度 $p(\varepsilon) = \frac{1}{2b}\exp(-|\varepsilon|/b)$），照着图 6–7 的完全相同套路取对数似然：</p>
+              $$\log \mathcal{L}(w) = \sum_{i=1}^n \log\!\left[\frac{1}{2b}\exp\!\left(-\frac{|y_i - x_i^\top w|}{b}\right)\right] = -n\log(2b) - \frac{1}{b}\sum_{i=1}^n |y_i - x_i^\top w|$$
+              <p>划掉常数与正因子 $\frac{1}{b}$ 并反转负号，立得：<strong>Laplace 噪声下的极大似然估计严格等价于最小化平均绝对误差（MAE / $\ell_1$ 回归）</strong> $\min_w \frac{1}{n}\sum_{i=1}^n |y_i - x_i^\top w|$！</p>
+              <p><strong>具体数字对比离群点敏感性（HW1 P2e）</strong>：假设正常样本残差都是 $1$，突然混进一个录错数据的离群点，残差高达 $|r_i| = 10$：</p>
+              <ul>
+                <li>在 <strong>MSE（平方损失）</strong>眼里：它的惩罚瞬间暴涨到 $10^2 = \mathbf{100}$（是正常点的 100 倍！且导数 $2r_i = 20$ 像一只巨手拼命把整条直线拽向离群点）；</li>
+                <li>在 <strong>MAE（绝对值损失）</strong>眼里：它的惩罚只是线性增加到 $\mathbf{10}$（导数恒为 $\pm 1$，不随残差爆炸），因此 <strong>MAE 对离群点远比 MSE 鲁棒</strong>！</li>
+              </ul>
+            </div>
+
+            <h2>3.4 从标量连加打包成向量 2-范数平方 <span class="src">P40–44</span></h2>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec03/p044.png" alt="标量平方和改写为向量 L2 范数平方纯手写板书" loading="lazy">
+              <figcaption><strong>图 8：纯手写板书——零门槛看懂 $\sum_{i=1}^n (y_i - \hat{w}^\top \hat{x}_i)^2$ 如何打包成一个列向量的 2-范数平方</strong> <span class="src">P44</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 8：消除对“矩阵范数符号”的陌生感！）</div>
+              <ol>
+                <li><strong>红笔第 1 行（吸收截距项 $b$）</strong>：把参数和截距拼成一个增广列向量 $\hat{w} = \begin{bmatrix}w\\ b\end{bmatrix}$，把每个样本特征也补上一个尾巴 $1$ 变成 $\hat{x}_i = \begin{bmatrix}x_i\\ 1\end{bmatrix}$，那么 $\hat{w}^\top \hat{x}_i = w^\top x_i + b\cdot 1 = w^\top x_i + b$！于是目标函数简写成 $\min_{\hat{w}} \frac{1}{2n}\sum_{i=1}^n (y_i - \hat{w}^\top \hat{x}_i)^2$（黄色高亮）。</li>
+                <li><strong>蓝笔第 2 行（向量的 $\ell_2$ 范数平方定义）</strong>：回忆高中几何，一个向量 $v = (v_1, v_2, \dots, v_n)^\top$ 的长度平方就是各分量平方和：$\|v\|_2^2 = v_1^2 + v_2^2 + \dots + v_n^2 = v^\top v$。老师把 $n$ 个残差竖着叠成一个 $n$ 维列向量：
+                  $$\sum_{i=1}^n (y_i - \hat{w}^\top \hat{x}_i)^2 = \left\| \begin{pmatrix} y_1 - \hat{w}^\top \hat{x}_1 \\ y_2 - \hat{w}^\top \hat{x}_2 \\ \vdots \\ y_n - \hat{w}^\top \hat{x}_n \end{pmatrix} \right\|_2^2 = \|\mathbf{Y} - \mathbf{X}^\top \hat{w}\|_2^2.$$
+                  （这里 $\mathbf{Y} = (y_1,\dots,y_n)^\top$，$\mathbf{X} = [\hat{x}_1, \dots, \hat{x}_n]$ 每列放一个样本，所以 $\mathbf{X}^\top \hat{w}$ 的第 $i$ 个分量恰好就是 $\hat{w}^\top \hat{x}_i$！）从此以后，无论样本有多少万条、特征有多少千维，公式全都浓缩成短短几个字母！</li>
+              </ol>
+            </div>
+
+            <!-- ==================== PART 3 ==================== -->
+            <div class="part-label">PART 3 · 凸优化几何与矩阵微积分</div>
+            <h2>3.5 凸集、凸函数几何与“为什么令导数为 0 就拿到全局最优？” <span class="src">P41–52</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：凸函数就像一口光滑圆底锅，绝没有“半山腰假山谷”！</div>
+              <p>如果一座山脉坑坑洼洼（非凸函数），你在雾里找到一个“脚下平的坑底（导数 $\nabla f(x)=0$）”，心里根本没底——它可能只是半山腰的小水洼（局部极小值），甚至是个山顶或马鞍！</p>
+              <p>但<strong>凸函数（Convex Function）</strong>就像一口圆润光滑的大碗：<strong>只要你找到任何一个脚下完全平坦的点（驻点 $\nabla f(x^*) = 0$），它百分百就是整口大碗最深处的全局最低点！</strong>幸运的是，线性回归的最小二乘目标函数 $\frac{1}{2n}\|Xw - y\|_2^2$ 恰好就是这样一个完美的凸二次碗！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec03/p053.png" alt="凸函数割线在曲线上方的几何直观课堂板书" loading="lazy">
+              <figcaption><strong>图 9：课堂板书——凸函数 $f(x)=x^2$ 的几何本质：任意两点连成的弦（红点），永远悬在函数曲线（蓝点）上方！</strong> <span class="src">P47</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 9：逐色解码“凸组合”与红蓝两点高度对比！）</div>
+              <ol>
+                <li><strong>看左侧大红框核心不等式</strong>：对任意两点 $x_1, x_2$ 与任意权重比例 $\lambda \in [0, 1]$，凸函数必须满足
+                  $$f\bigl(\lambda x_1 + (1-\lambda)x_2\bigr) \le \lambda f(x_1) + (1-\lambda)f(x_2).$$</li>
+                <li><strong>在抛物线图像上逐色定位四个标记</strong>：
+                  <ul>
+                    <li><strong>横轴黄高亮 $a$ 与 $b$</strong>：任选两个横坐标点，在图像上对应红圈 $(a, f(a))$ 与红实心点 $(b, f(b))$；</li>
+                    <li><strong>横轴蓝框 $\lambda a + (1-\lambda)b$</strong>：$\lambda \in [0,1]$ 时，这个加权平均（<strong>凸组合</strong>）一定落在 $a$ 和 $b$ 之间的线段上（例如 $\lambda=0.5$ 就是正中点）；</li>
+                    <li><strong>往上走先撞到蓝点</strong>：蓝笔箭头标注 <code>(λa+(1-λ)b, f(~))</code>，它的高度是<strong>“先加权找横坐标，再代入函数算高度”</strong>，即不等式左边 $f(\lambda a+(1-\lambda)b)$；</li>
+                    <li><strong>继续沿着红虚线往上才撞到棕色直线上的红点</strong>：红笔箭头标注 <code>λf(a)+(1-λ)f(b)</code>，它的高度是<strong>“先算两端高度，再按比例连直线”</strong>，即不等式右边！</li>
+                  </ul>
+                </li>
+                <li><strong>肉眼一目了然</strong>：蓝点稳稳压在红点下方，即<strong>割线总在曲线上方</strong>（“碗口朝上”）！底部黄、绿荧光笔用英文再次总结了左右两边的含义。</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec03/p055.png" alt="二维凸二次型抛物面与同心圆等高线图" loading="lazy">
+              <figcaption><strong>图 10：如何把高维优化画在二维纸上？——左图 3D 红色大碗水平切片，投影成右图同心圆等高线（Contour Map）</strong> <span class="src">P49</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 10）：</strong>后面讲梯度下降、LASSO 和神经网络时，满篇都是右图这种<strong>等高线图（Contour Map）</strong>，今天一次看懂！左图是二元凸函数 $f(x_1, x_2) = x_1^2 + x_2^2$ 的 3D 红色抛物面；我们像切西瓜一样在高度 $z = 1, 2, 3, 4, 5$ 处水平切 5 刀，把切口圆环垂直投影到平面上，就得到了右图的 5 个同心圆（圆的半径分别为 $1, \sqrt{2}, \sqrt{3}, 2, \sqrt{5}$）——同一条圆圈上函数值完全相等，越往圆心走海拔越低！
+              <p><strong>常考凸函数速记 <span class="src">P45</span></strong>：① 仿射函数 $a^\top x + b$（既凸又凹）；② 所有 $\ell_p\,(p\ge 1)$ 范数（如 $\|x\|_1, \|x\|_2, \|x\|_\infty$）；③ 半正定二次型 $\frac{1}{2}x^\top Q x + b^\top x + c$（当对称矩阵 $Q \succeq 0$，例如最小二乘里的 $Q = X^\top X$ 恒半正定，因为 $v^\top X^\top X v = \|Xv\|_2^2 \ge 0$！）；④ 凸函数非负加权和仍为凸函数。</p>
+            </div>
+
+            <h2>3.6 矩阵微积分链式法则与正规方程闭式解 <span class="src">P53–63</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：矩阵求导并不可怕——只是把高中求导“打包成向量批处理”！</div>
+              <p>对于只有一个变量的二次函数 $f(w) = \frac{1}{2}(y - x w)^2$，高中生 2 秒就能用链式法则算出导数：$f'(w) = (y-xw)\cdot(-x) = x(xw-y)$。当参数 $w$ 变成 $p$ 维列向量时，<strong>梯度 $\nabla f(w)$</strong> 其实就是把 $f$ 分别对每个分量求偏导排成的同维列向量：
+                $$\nabla f(w) = \begin{bmatrix}\frac{\partial f}{\partial w_1} &amp; \frac{\partial f}{\partial w_2} &amp; \cdots &amp; \frac{\partial f}{\partial w_p}\end{bmatrix}^\top.$$
+                记牢最常用的两条矩阵求导口诀（分母布局下）：① $\frac{\partial (A w)}{\partial w} = A^\top$；② $\frac{\partial (z^\top z)}{\partial z} = 2 z$（更一般地 $\frac{\partial (z^\top Q z)}{\partial z} = (Q+Q^\top)z$），就能像切菜一样秒杀下面这页全讲最硬核的板书！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec03/p062.png" alt="矩阵链式法则推导最小二乘梯度完整手写板书" loading="lazy">
+              <figcaption><strong>图 11：全讲最核心手写板书——用矩阵链式法则零跳跃推出最小二乘梯度 $\nabla f(w) = \frac{1}{n}X(X^\top w - Y)$！</strong> <span class="src">P55</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 11：四步拆解每一笔红蓝黑字！）</div>
+              <ol>
+                <li><strong>看顶部公式（分母布局链式法则）</strong>：对于复合函数 $z(y(x))$，向量/矩阵求导顺序是 $\frac{\partial \mathbf{z}}{\partial \mathbf{x}} = \frac{\partial \mathbf{y}}{\partial \mathbf{x}} \cdot \frac{\partial \mathbf{z}}{\partial \mathbf{y}}$（老师用两个红圈分别圈出内层导数与外层导数，记住顺序：<strong>先写内层对自变量，再乘外层对中间变量</strong>，才能让矩阵维度对得上！）。</li>
+                <li><strong>看右侧红色大括号（把目标函数拆成内外两层）</strong>：左侧目标函数是 $f(w) = \frac{1}{2n}\|Y - X^\top w\|_2^2$（老师顺手把课件的 $\frac{1}{2}$ 补成了 $\frac{1}{2n}$），拆成：
+                  <ul>
+                    <li><strong>内层（蓝波浪线）</strong>：$z(w) = Y - X^\top w$（老师用<strong>蓝大圈</strong>特别圈出带负号的 <code>- X^T w</code>，千万别漏负号！）；</li>
+                    <li><strong>外层</strong>：$f(z) = \frac{1}{2n}\|z\|_2^2 = \frac{1}{2n} z^\top z$（黑波浪线点出 2-范数平方即内积 $z^\top z$）。</li>
+                  </ul>
+                </li>
+                <li><strong>看左下方红蓝黑三色逐行代公式</strong>：
+                  <ul>
+                    <li><strong>第 1 行（套链式法则）</strong>：$\frac{\partial f}{\partial w} = \boxed{\frac{\partial z}{\partial w}}_{\text{蓝框}} \cdot \bigcirc\!\!\!\!{\frac{\partial f}{\partial z}}_{\text{灰圆}}$；</li>
+                    <li><strong>第 2 行（分别求导）</strong>：
+                      <ul>
+                        <li>蓝框内层导数：$z = Y + (-X^\top)w$，套口诀 $\frac{\partial (Aw)}{\partial w} = A^\top$，得到蓝笔写的 $(-X^\top)^\top$；</li>
+                        <li>灰圆外层导数：对 $\frac{1}{2n} z^\top I z$ 求导，套口诀 $\frac{\partial (z^\top I z)}{\partial z} = 2 I z$，得到 $\frac{1}{2n} \cdot 2 I \cdot z$——老师用两道帅气的<strong>红斜线</strong>把分母的 <code>2</code> 和分子的 <code>2</code> 当场约掉！</li>
+                      </ul>
+                    </li>
+                    <li><strong>第 3 行（化简收尾，红笔）</strong>：因为 $(-X^\top)^\top = -X$ 且 $I\cdot z = z$，相乘得
+                      $$\nabla f(w) = -\frac{1}{n} X \cdot z = -\frac{1}{n} X (Y - X^\top w) = \frac{1}{n} X (X^\top w - Y)!$$</li>
+                  </ul>
+                </li>
+                <li><strong>看右上角黑灰框</strong>：得出最终梯度 $\nabla f(w) = \frac{1}{n}X(X^\top w - Y)$，并在下方黑笔写下驻点方程 <strong>$\nabla f(w) = 0$</strong>！<br>
+                  <em>对照行排法（作业写法 $f(w) = \frac{1}{2n}\|Xw - y\|_2^2$）</em>：只需把上面公式里的 $X$ 与 $X^\top$ 互换，立刻得到 $\nabla f(w) = \frac{1}{n}X^\top(Xw - y) = 0 \iff X^\top X w = X^\top y$！</li>
+              </ol>
+            </div>
+
+            <div class="box prin">
+              <div class="box-h"><span class="tag">闭式解定理</span><span>正规方程（Normal Equation）、唯一解充要条件与三大局限</span><span class="src">P56, P61–63, HW1 P2a</span></div>
+              <p>在作业标准行排法（$X \in \R^{n\times p}$，每行 1 个样本）下，令梯度 $\nabla L(w) = \frac{1}{n}X^\top(Xw - y) = 0$，即得<strong>正规方程</strong>：</p>
+              $$X^\top X w = X^\top y.$$
+              <ul>
+                <li><strong>唯一解充要条件</strong>：$X^\top X$ 可逆（正定 $X^\top X \succ 0$）$\iff$ 矩阵 $X$ <strong>列满秩</strong>（$\operatorname{rank}(X) = p$，这要求样本数不少于特征数 $n \ge p$，且特征之间没有完全线性冗余/共线性）。此时唯一全局最优闭式解为：
+                  $$w^* = (X^\top X)^{-1} X^\top y.$$</li>
+                <li><strong>为什么真实工程中经常不用闭式解，反而要学下一讲的梯度下降？</strong>
+                  <ol>
+                    <li><strong>不可逆</strong>：高维小样本（如基因数据 $p=50000, n=200$）或存在重复特征时，$X^\top X$ 奇异不可逆；</li>
+                    <li><strong>算得太慢</strong>：计算 $X^\top X$ 要 $O(np^2)$、求 $p\times p$ 矩阵的逆要 $O(p^3)$——特征维度 $p$ 上万时计算机直接卡死；</li>
+                    <li><strong>大多数模型压根没闭式解</strong>：从下一章的 LASSO、Logistic 回归到所有深度神经网络，令梯度等于 0 根本解不出解析表达式！</li>
+                  </ol>
+                </li>
+              </ul>
+            </div>
+
+            <h2>3.7 当精确方程解不动时：迈向迭代优化（梯度下降初探） <span class="src">P65–72</span></h2>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec03/p072.png" alt="雪山攀登路径图引入梯度上升与下降迭代优化思想" loading="lazy">
+              <figcaption><strong>图 12：Motivation——无法一步瞬间移动直达山顶时，每步只看脚下坡度、沿最陡方向盘山逼近（梯度法思想）</strong> <span class="src">P65</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 12）：</strong>这张雪山照片极富画面感地引出了下一讲（Lec04）的主角！左下角红点标着 <code>We are here</code>（当前随便猜的初始参数 $w^{(0)}$），右上角雪山之巅标着 <code>We want to go</code>（目标最优点 $w^*$）。在无法像正规方程那样“一步公式瞬移到终点”时，我们可以从山脚出发，顺着红色箭头路径一步步试探前进：<strong>数学告诉我们，梯度 $\nabla f(w)$ 指向函数上升最快的方向（爬山），而负梯度 $-\nabla f(w)$ 指向函数下降最快的方向（下山找最低误差）！</strong>每步只做极便宜的梯度乘法，迭代下去就能步步逼近最低点——这就是贯穿整个现代 AI 的<strong>梯度下降法（Gradient Descent）</strong>！
+            </div>
+
+            <div class="supp-block" data-title="本讲原课件 (Supplement) 范围说明：Quiz 回顾 &amp; 迭代算法抽象定义" data-src="原课件 P25, P74 (Supplement)">
+              <p>原课件 <code>Lec03</code> 中有两处明确标注 <code>(Supplement)</code>（期末不考，仅作衔接了解）：</p>
+              <ul>
+                <li><strong>P25 <code>Quiz（Supplement）</code></strong>：回顾 Lec02 的 8-Puzzle 启发式占优关系（错位块数 vs 曼哈顿距离）；</li>
+                <li><strong>P74 <code>迭代算法（Supplement）</code></strong>：将任意迭代算法抽象写作 $x_{k+1} = \mathcal{A}(\text{"history"})$ 的一般框架定义（注：下一讲 Lec04 展开的具体 <strong>GD / SGD 收敛率与更新公式</strong> 属于必考核心，非 Supplement）。</li>
+              </ul>
+            </div>
+
+            <div class="widget" data-widget="lr-lab">
+              <div class="widget-h"><span class="badge">交互演示</span><span>线性回归最小二乘拟合与离群点敏感性实验台</span></div>
+              <div class="widget-b">
+                <p class="widget-note">点击画布添加任意数据点，或载入 HW1 Problem 2d 的三点例题 $(0,1),(1,2),(2,2)$ 核对下面手算答案；也可以点击「+ 注入极端离群点」，亲眼见证平方误差（MSE）如何被单个异常点剧烈拉偏！</p>
+                <div class="ctrl">
+                  <button class="btn primary" id="lrOutlierBtn" type="button">+ 注入极端离群点</button>
+                  <button class="btn" id="lrHWBtn" type="button">载入 HW1 示例 (0,1),(1,2),(2,2)</button>
+                  <button class="btn" id="lrResetBtn" type="button">重置样本</button>
+                </div>
+                <canvas id="lrCanvas" width="660" height="300"></canvas>
+                <div class="stats" id="lrStats"></div>
+              </div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">HW1 Problem 2d 零跳跃手算实战：对三个点 $(0,1),\; (1,2),\; (2,2)$ 拟合直线 $\hat{y}_i = w_0 + w_1 t_i$，手算正规方程解 $(w_0, w_1)$、残差向量、MSE、MAE 与决定系数 $R^2$。<span class="src">HW1 P2d</span></div>
+              <div class="a"><div class="a-body">
+                <p><strong>Step 1：写出增广设计矩阵 $X$（第一列全补 $1$ 对应截距 $w_0$）与标签向量 $y$</strong>：</p>
+                $$X = \begin{bmatrix}1 &amp; 0\\ 1 &amp; 1\\ 1 &amp; 2\end{bmatrix},\qquad y = \begin{bmatrix}1\\ 2\\ 2\end{bmatrix},\qquad w = \begin{bmatrix}w_0\\ w_1\end{bmatrix}.$$
+                <p><strong>Step 2：逐项算 $X^\top X$ 与 $X^\top y$</strong>：</p>
+                $$X^\top X = \begin{bmatrix}1 &amp; 1 &amp; 1\\ 0 &amp; 1 &amp; 2\end{bmatrix}\begin{bmatrix}1 &amp; 0\\ 1 &amp; 1\\ 1 &amp; 2\end{bmatrix} = \begin{bmatrix}1+1+1 &amp; 0+1+2\\ 0+1+2 &amp; 0+1+4\end{bmatrix} = \begin{bmatrix}3 &amp; 3\\ 3 &amp; 5\end{bmatrix},$$
+                $$X^\top y = \begin{bmatrix}1 &amp; 1 &amp; 1\\ 0 &amp; 1 &amp; 2\end{bmatrix}\begin{bmatrix}1\\ 2\\ 2\end{bmatrix} = \begin{bmatrix}1+2+2\\ 0+2+4\end{bmatrix} = \begin{bmatrix}5\\ 6\end{bmatrix}.$$
+                <p><strong>Step 3：解二元一次方程组（正规方程 $X^\top X w = X^\top y$）</strong>：
+                  $$\begin{cases}3 w_0 + 3 w_1 = 5 \\ 3 w_0 + 5 w_1 = 6\end{cases} \;\xrightarrow{\text{下式减上式}}\; 2 w_1 = 1 \implies w_1 = \mathbf{\frac{1}{2}}, \quad 3w_0 = 5 - \frac{3}{2} = \frac{7}{2} \implies w_0 = \mathbf{\frac{7}{6}}.$$
+                  拟合直线为 $\hat{y} = \frac{7}{6} + \frac{1}{2} t$！（现在就去上面的交互画布点「载入 HW1 示例」核对：$7/6 \approx 1.167,\; 1/2 = 0.500$！）</p>
+                <p><strong>Step 4：逐点算预测值与残差 $r_i = y_i - \hat{y}_i$</strong>：</p>
+                <ul>
+                  <li>$t=0$：$\hat{y}_1 = \frac{7}{6}$，$r_1 = 1 - \frac{7}{6} = -\frac{1}{6}$；</li>
+                  <li>$t=1$：$\hat{y}_2 = \frac{7}{6} + \frac{3}{6} = \frac{10}{6}$，$r_2 = 2 - \frac{10}{6} = +\frac{2}{6}$；</li>
+                  <li>$t=2$：$\hat{y}_3 = \frac{7}{6} + \frac{6}{6} = \frac{13}{6}$，$r_3 = 2 - \frac{13}{6} = -\frac{1}{6}$。（顺手验算：残差之和 $-\frac{1}{6}+\frac{2}{6}-\frac{1}{6}=0$，含截距项的最小二乘残差之和必为 0！）</li>
+                </ul>
+                <p><strong>Step 5：算 MSE、MAE 与 $R^2$</strong>：</p>
+                <ul>
+                  <li>$\text{SSE} = \left(-\frac{1}{6}\right)^2 + \left(\frac{2}{6}\right)^2 + \left(-\frac{1}{6}\right)^2 = \frac{1+4+1}{36} = \frac{6}{36} = \frac{1}{6}$，故 $\text{MSE} = \frac{1}{3}\text{SSE} = \mathbf{\frac{1}{18}}$；</li>
+                  <li>$\text{MAE} = \frac{1}{3}\left(\frac{1}{6} + \frac{2}{6} + \frac{1}{6}\right) = \mathbf{\frac{2}{9}}$；</li>
+                  <li>标签均值 $\bar{y} = \frac{1+2+2}{3} = \frac{5}{3}$，总平方和 $\text{SST} = \left(1-\frac{5}{3}\right)^2 + \left(2-\frac{5}{3}\right)^2 + \left(2-\frac{5}{3}\right)^2 = \frac{4+1+1}{9} = \frac{2}{3}$，于是
+                    $$R^2 = 1 - \frac{\text{SSE}}{\text{SST}} = 1 - \frac{1/6}{2/3} = 1 - \frac{1}{4} = \mathbf{\frac{3}{4} = 0.75}.$$</li>
+                </ul>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">课堂 Quiz / 期末判断题 #2（高频陷阱！）：凸函数优化中，如果 $x^*$ 为最优点，当函数值 $f(x_k)\to f(x^*)$ 时，梯度下降序列 $\{x_k\}$ 是否一定收敛到 $x^*$？<span class="src">P86, 期末判断题 #2</span></div>
+              <div class="a"><div class="a-body">
+                <p><strong>错误 ✗！</strong>千万别把“普通凸函数”和“严格凸/强凸函数”搞混！普通凸函数<strong>不保证最优点唯一</strong>——想象一口<strong>平底大锅</strong>（例如 $f(x) = \max(0, |x|-1)^2$，在整段区间 $[-1, 1]$ 上函数值全是 $0$，处处都是最优点；或者特征多于样本 $p &gt; n$ 的欠定线性回归，存在无穷多个零误差解）。当 $f(x_k) \to f(x^*)$ 时，迭代点完全可能稳稳停在锅底的<strong>另一个</strong>最优点 $x^{**} \ne x^*$！只有<strong>强凸 / 严格凸</strong>函数才有唯一全局最优点，才能保证 $f(x_k) \to f(x^*) \implies x_k \to x^*$。</p>
+              </div></div>
+            </div>
+
+            <h2>★ 本讲速记</h2>
+            <div class="recap">
+              <div class="card">
+                <h4>回归建模与统计等价性</h4>
+                <p>线性回归的“线性”指<strong>关于参数 $w$ 线性</strong>（特征可做 $x^2$ 等非线性变换）；<br><strong>高斯噪声 MLE $\iff$ MSE</strong>（对离群点敏感）；<br><strong>Laplace 噪声 MLE $\iff$ MAE</strong>（更鲁棒）。</p>
+              </div>
+              <div class="card">
+                <h4>凸性与正规方程铁律</h4>
+                <p>无约束可微凸函数：$\nabla f(w^*)=0 \iff$ 全局最优（但普通凸函数最优点未必唯一！）；<br>正规方程 $X^\top X w = X^\top y$，唯一闭式解充要条件为 $X$ <strong>列满秩</strong>，求逆复杂度 $O(np^2+p^3)$，大规模/复杂模型需转向梯度下降。</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

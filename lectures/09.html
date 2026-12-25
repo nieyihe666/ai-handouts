@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>09 无监督学习：K-Means 与 PCA · 人工智能讲义</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/mathjax-config.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <script src="../assets/nav-data.js"></script>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/app.js"></script>
+  <script defer src="../assets/widgets.js"></script>
+</head>
+<body>
+  <div class="VPDocLayout">
+    <main class="VPDocMain">
+      <div class="VPDocContainer">
+        <div class="content-container">
+          <article class="vp-doc">
+            <div class="lec-kicker">ARTIFICIAL INTELLIGENCE · LECTURE 09</div>
+            <h1>无监督学习：K-Means 聚类与 PCA 降维（零基础详讲版）</h1>
+            <p class="lead">
+              如果手头只有一大堆原始数据，<strong>没有任何人帮你标好“正确答案 $y_i$”</strong>，AI 还能学到什么？这就是<strong>无监督学习（Unsupervised Learning）</strong>的舞台！本讲从零基础生活直觉出发，收录<strong>全部 14 张满宽高清原课件与课堂手写板书</strong>，把两大核心算法彻底揉碎讲透：① <strong>K-Means 聚类</strong>（从黄石老忠实喷泉、5 点 2 簇全手写板书迭代、K-Means++、肘部法则到轮廓系数上下界证明）；② <strong>主成分分析 PCA 降维</strong>（从人脸低维流形、16 方向投影直觉、协方差矩阵与特征值/特征向量零基础拆解、拉格朗日乘子两页手写板书推导，到 2026 年 Anthropic 大模型“助手人格轴”前沿应用）——同时直接拿下<strong>期末样卷两道计算大题（#3 与 #4）</strong>！
+            </p>
+            <div class="chips">
+              <span class="chip">来源：Lec09-FA26-UnsupervisedLearning Annotated.pdf（54 页）</span>
+              <span class="chip">收录全部 14 张满宽高清原图与板书逐行翻译</span>
+              <span class="chip">1 个交互演示</span>
+              <span class="chip">零基础精读约 65 分钟</span>
+            </div>
+            <div class="ctrl">
+              <button class="btn" id="toggleAllQA" type="button">展开全部答案</button>
+              <span class="ctrl-legend">关联 <strong>HW2 P6–7 · 期末选择 #1, #6 · 判断 #10 · 大题 #3, #4</strong> · 点击任意大图可进一步全屏放大</span>
+            </div>
+
+            <p><strong>本讲结构</strong> <span class="src">P2–52</span>：① 监督学习 vs 无监督学习的本质差异 → ② K-Means 聚类（老忠实喷泉、Lloyd 交替算法、5 样本 2 簇手算板书、标准化、K-Means++、肘部法则与轮廓系数证明）→ ③ 降维与 PCA（维数灾难、人脸流形、16 方向投影、协方差矩阵与最大方差拉格朗日两页板书、四步标准手算示范、瑞士卷局限与大模型 Assistant Axis）。</p>
+
+            <!-- ==================== PART 1 ==================== -->
+            <div class="part-label">PART 1 · 无监督学习与 K-MEANS 聚类</div>
+            <h2>9.1 监督学习 vs 无监督学习：没有“标准答案”怎么学？ <span class="src">P3–10</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：老师批改过的练习册 vs 自己整理一堆陌生照片</div>
+              <p>前面七讲学的回归、分类全是<strong>监督学习（Supervised Learning）</strong>：就像做一套附带标准答案 $Y$ 的练习册——给你一堆邮件 $X$，并且每封都已经人工标好“垃圾邮件 spam / 正常邮件 ham”($Y$)，模型要学的是从输入到答案的映射 $f: X \to Y$。</p>
+              <p>而现实中人工打标签既贵又慢，有时我们甚至<strong>压根不知道数据里藏着哪几种类别</strong>（比如海洋科学家拍了十万张浮游生物显微照片，想自动发现其中未知的物种分组——精准命中<strong>期末选择题 #1 选 C</strong>！）。此时只有特征 $X$、<strong>没有标签 $Y$</strong>，靠数据自身规律自动挖掘结构，就叫<strong>无监督学习</strong>，最核心的两大任务是<strong>聚类（Clustering，给样本自动分堆）</strong>和<strong>降维（Dimension Reduction，给高维特征瘦身压缩）</strong>。</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec09/p005.png" alt="监督学习带标签训练与测试流程图" loading="lazy">
+              <figcaption><strong>图 1：监督学习完整流程——训练数据同时具备输入特征 $X$ 与人工标注答案 $Y$（如 spam/ham），学习预测器 $f: X \to Y$</strong> <span class="src">P5</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 1）：</strong>看老师在左侧画的两个大红圈：监督学习的训练集里，$X$（邮件内容）和 $Y$（<code>"spam"</code> / <code>"ham"</code> 标签）成对出现，训练目标就是拟合映射 $f: X \to Y$（底部红色波浪线），测试时输入新邮件 $X$ 来预测问号处的标签。
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec09/p006.png" alt="无监督学习缺失标签 Y 的训练流程图" loading="lazy">
+              <figcaption><strong>图 2：无监督学习流程——训练数据只有 $X$（人脸、摩托车图片等），标签 $Y$ 被打上一个大大的蓝叉 ✗！</strong> <span class="src">P6</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 2）：</strong>对比图 1，图 2 里 $Y$ 的位置被一个醒目的<strong>大蓝叉</strong>彻底划掉了！算法只能盯着 $X$ 里的照片自己找规律：“咦，前面两张都有两只眼睛和一张嘴，应该归为一堆；第三张有两个轮子和车把，归为另一堆！”这就是聚类。
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec09/p010.png" alt="黄石公园老忠实喷泉喷发时长与间隔双簇分布散点图" loading="lazy">
+              <figcaption><strong>图 3：现实中的聚类案例——美国黄石公园老忠实喷泉（Old Faithful Geyser）散点图自然聚为两大团簇！</strong> <span class="src">P10</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 3）：</strong>科学家只记录了喷泉每次喷发的两个数字——横轴“喷发持续时长（分钟）”和纵轴“距离下次喷发的间隔时间（分钟）”，完全没人贴标签。但画成散点图后（看老师手绘的两个大红圈！），绿色数据点自然分裂成界限分明的两大团：① 左下角“短喷发（约 2 分钟）→ 休息 50 多分钟就快速再喷”；② 右上角“长喷发（约 4.5 分钟）→ 需要积蓄 80 分钟能量再喷”。聚类算法的目标就是让计算机自动把这样的自然团簇找出来！
+            </div>
+
+            <h2>9.2 K-Means（K 均值）算法原理与 5 样本完整手算板书 <span class="src">P11–18</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：给小区建 $K$ 个快递驿站，怎样让居民取件总走路距离最短？</div>
+              <p>K-Means 的数学目标非常接地气：把 $n$ 个点分成 $K$ 个簇 $C_1, \dots, C_K$，每个簇选一个中心（质心）$\mu_k$，让<strong>每个点到自己所属簇中心的欧氏距离平方和（叫畸变度 Distortion 或惯性量 Inertia）尽可能小</strong>：
+              $$J(C, \mu) = \sum_{k=1}^K \sum_{x_i \in C_k} \|x_i - \mu_k\|_2^2.$$
+              如果硬穷举所有分法，组合数（第二类 Stirling 数）是天文数字，根本算不动！于是科学家发明了极其聪明的<strong>“鸡生蛋、蛋生鸡”两步交替法（Lloyd 算法）</strong>：① 先随便在地图上插 $K$ 面旗子当驿站；② <strong>分配步</strong>：每个居民去离自己最近的驿站报到；③ <strong>更新步</strong>：每个驿站搬到自己所有居民坐标的<strong>几何中心（算术平均值）</strong>；反复重复②③，直到驿站位置和居民归属再也不变为止！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec09/p013.png" alt="K-Means 迭代算法标准步骤原课件截图" loading="lazy">
+              <figcaption><strong>图 4：K-Means（Lloyd 迭代算法）标准四步伪代码（荧光笔标出最核心的两步循环）</strong> <span class="src">P13</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 4）：</strong>读懂黄色荧光笔标出的 4 步：① 随机挑 $k$ 个点当初始中心 $m^{(0)}$；② <strong>固定中心，给每个样本指派最近的中心</strong>；③ <strong>固定分组，把每组内样本的坐标均值算出来当新中心</strong>；④ 若分组/中心不再变化则停止。
+              <p><strong>为什么一定会在有限步内停止？</strong>因为第②步（改分给更近中心）和第③步（算术均值是使平方距离和最小的唯一点！）每执行一次，总目标值 $J$ 都<strong>严格不增</strong>，而把 $n$ 个点分成 $K$ 组的方案总数有限，所以绝不会死循环！但要注意：$J$ 是<strong>非凸问题</strong>，最终结果<strong>极度依赖初始中心怎么选</strong>，很容易卡在糟糕的局部最优解！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec09/p015.png" alt="5 个二维样本聚为 2 簇的 K-Means 完整手算课堂板书" loading="lazy">
+              <figcaption><strong>图 5：课堂板书（期末大题 #3 原型模板！）——5 个二维样本聚成 2 簇的完整两轮 K-Means 手算全过程</strong> <span class="src">P15</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 5：考场拿满分的 K-Means 标准制表手算法！）</div>
+              <ol>
+                <li><strong>先读右上角输入矩阵 $X$（每一列是一个二维样本点，共 5 个点！）</strong>：
+                  $$x_1 = (0, 2),\quad x_2 = (0, 0),\quad x_3 = (1, 0),\quad x_4 = (5, 0),\quad x_5 = (5, 2).$$
+                  题目指定初始中心为 <code>initial: x₁, x₂</code>，即 $\mu_1^{(0)} = (0, 2),\; \mu_2^{(0)} = (0, 0)$（看右侧坐标系里蓝圈圈出的两个初始点！）。</li>
+                <li><strong>看左侧 <code>①</code> 第一轮分配表（超级省力小技巧：直接比“距离的平方”不用开根号！）</strong>：
+                  列里 $d_1 = \|x_i - \mu_1^{(0)}\|_2^2$，$d_2 = \|x_i - \mu_2^{(0)}\|_2^2$，哪个小就归哪一簇：
+                  <ul>
+                    <li>$x_1(0,2)$：$d_1 = 0,\; d_2 = 0^2+2^2 = 4 \implies$ 归 <strong>簇 1</strong>；</li>
+                    <li>$x_2(0,0)$：$d_1 = 4,\; d_2 = 0 \implies$ 归 <strong>簇 2</strong>；</li>
+                    <li>$x_3(1,0)$：$d_1 = 1^2+(-2)^2 = 5,\; d_2 = 1^2+0^2 = 1 \implies$ 归 <strong>簇 2</strong>；</li>
+                    <li>$x_4(5,0)$：$d_1 = 5^2+(-2)^2 = 29,\; d_2 = 5^2+0^2 = 25 \implies$ 归 <strong>簇 2</strong>；</li>
+                    <li>$x_5(5,2)$：$d_1 = 5^2+0^2 = 25,\; d_2 = 5^2+2^2 = 29 \implies$ 归 <strong>簇 1</strong>！</li>
+                  </ul>
+                  第一轮分组结果：$C_1 = \{x_1, x_5\}$（上下两个蓝圈），$C_2 = \{x_2, x_3, x_4\}$！</li>
+                <li><strong>看左下角更新两个新中心（算术平均！）</strong>：
+                  $$\mu_1^{(1)} = \frac{x_1 + x_5}{2} = \frac{(0,2)+(5,2)}{2} = \left(\frac{5}{2},\; 2\right), \qquad \mu_2^{(1)} = \frac{x_2 + x_3 + x_4}{3} = \frac{(0,0)+(1,0)+(5,0)}{3} = (2,\; 0).$$</li>
+                <li><strong>看右侧 <code>②</code> 第二轮验证收敛</strong>：拿新中心重新算每个点到 $\mu_1^{(1)}(2.5, 2)$ 和 $\mu_2^{(1)}(2, 0)$ 的距离平方——比如 $x_1(0,2)$ 到 $\mu_1$ 是 $2.5^2+0 = \frac{25}{4} = 6.25$，到 $\mu_2$ 是 $2^2+2^2 = 8$，依然归簇 1！算完所有 5 个点后分组分别是 <code>1, 2, 2, 2, 1</code>，和第一轮一模一样（<code>same ⇒ stop</code>）！算法收敛，输出 $C_1=\{x_1,x_5\},\; C_2=\{x_2,x_3,x_4\}$！（细心的同学还能发现：初始点选得不好把横着的两条线分成了上下两簇，而不是左右两簇——这正好现场演示了 K-Means 陷入局部最优的弊病！）</li>
+              </ol>
+            </div>
+
+            <h2>9.3 K-Means 三大工程命门：初始化、选 $K$ 与聚类评估 <span class="src">P19–25</span></h2>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec09/p022.png" alt="K-Means++ 初始化原理与 sklearn 默认参数截图" loading="lazy">
+              <figcaption><strong>图 6：K-Means++ 初始化原理与 <code>sklearn.cluster.KMeans</code> 文档（红框默认 <code>init='k-means++'</code>）</strong> <span class="src">P21</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 6，直接命中期末选择题 #6 选 A！）：</strong>刚才图 5 我们亲眼看到，如果初始两个中心靠得太近（$(0,2)$ 和 $(0,0)$），K-Means 就容易卡进烂局部解！<strong>K-Means++</strong> 用极其优雅的策略专门改良初始中心选择（看左侧绿荧光笔）：
+              <ol>
+                <li>第 1 个中心：从数据集中<strong>完全随机</strong>均匀抽选 1 个样本；</li>
+                <li>之后的每一个中心：计算每个剩余点 $x$ 到<strong>当前所有已选中心的最短距离 $D(x)$</strong>，按与距离平方 <strong>$D(x)^2$ 成正比的概率</strong>抽下一个中心——<strong>离已选中心越远的点，被抽中的概率越大！</strong>这样选出来的 $K$ 个初始中心天然彼此分散开；</li>
+                <li><strong>超级易错考点</strong>：一旦 $K$ 个初始中心选好，<strong>后续的分配与更新迭代步骤与经典 K-Means 完全一模一样</strong>（K-Means++ 只改初始化，不改迭代公式！）。</li>
+              </ol>
+              <p><strong>别忘了特征标准化！</strong><span class="src">P19</span> 如果特征 1 是年龄（$0\text{–}100$）、特征 2 是年收入（$0\text{–}100,000$），欧氏距离平方会被年收入彻底碾压支配！跑 K-Means 之前务必做 <strong>Z-score 标准化</strong>（减均值除标准差，<code>StandardScaler</code>）。</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec09/p023.png" alt="肘部法则 Elbow Method 选择最佳聚类数目 K 的曲线图" loading="lazy">
+              <figcaption><strong>图 7：如何选择聚类数 $K$？——肘部法则（Elbow Method）：找目标值（Inertia）下降斜率骤缓的“手肘拐点”！</strong> <span class="src">P22</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 7，HW2 P6d 考点）：</strong>很多零基础同学会问：“既然 K-Means 要最小化目标函数 <code>inertia</code>（畸变度 Distortion），那是不是挑让 inertia 最小的 $K$ 就行了？”<strong>千万不能！</strong>看图中式子 $K = n \to \text{inertia} = 0$：如果把 $K$ 设成等于样本总数 $n$，每个点独自成一簇，距离平方和瞬间归 $0$，但等于完全没聚类！
+              <p><strong>正确做法（肘部法则）</strong>：对 $K = 1, 2, 3, \dots, 10$ 分别跑一遍 K-Means，画出曲线。观察图中 $K=1 \to 2 \to 3$ 曲线像断崖一样猛降（说明每多拆一簇都切到了真实团簇）；到了老师用<strong>红圈和红箭头标出的 $K = 3$ 之后</strong>，曲线瞬间变得平缓（再增加 $K$ 只是把好好的簇硬掰碎，性价比暴跌）！这个像人胳膊肘弯折处的 <strong>$K = 3$</strong> 就是最佳簇数！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec09/p024.png" alt="轮廓系数公式、簇内簇间距离定义与上下界证明板书" loading="lazy">
+              <figcaption><strong>图 8：课堂板书——无标签下如何定量打分？轮廓系数（Silhouette Coefficient）$s_i \in [-1, 1]$ 定义与上下界证明</strong> <span class="src">P23</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写标注逐项精讲（图 8：用“自家人 vs 邻居家”秒懂轮廓系数！）</div>
+              <ol>
+                <li><strong>先懂两个核心距离（绿黄荧光笔）</strong>：对于分在 $C_k$ 簇的样本 $i$：
+                  <ul>
+                    <li><strong>绿色 $a_i$（簇内不相似度）</strong>：样本 $i$ 到<strong>同簇其他所有同伴</strong>的平均距离（注意分母是 $\text{count}(C_k)-1$，不算自己！）。<strong>$a_i$ 越小越好</strong>（说明离自家人越抱团）；</li>
+                    <li><strong>黄色 $b_i$（簇间不相似度）</strong>：算出样本 $i$ 到其他每一个簇所有点的平均距离，再取其中的<strong>最小值</strong>（即离<strong>最近那个隔壁簇</strong>的距离）。<strong>$b_i$ 越大越好</strong>（说明离邻居家越远、界限越清楚）！</li>
+                  </ul>
+                </li>
+                <li><strong>轮廓系数公式（左侧红圈）</strong>：
+                  $$s_i = \frac{b_i - a_i}{\max\{a_i,\, b_i\}}.$$</li>
+                <li><strong>看右上角老师红笔亲证为什么 $s_i \in [-1, 1]$！</strong>（因为距离 $a_i \ge 0,\; b_i \ge 0$）：
+                  <ul>
+                    <li>若 $b_i \ge a_i$（分得好），分母取 $b_i$，则 $s_i = \dfrac{b_i - a_i}{b_i} = 1 - \dfrac{a_i}{b_i} \le 1$（且 $\ge 0$）；</li>
+                    <li>若 $b_i &lt; a_i$（分错了，离邻居比离自家人还近！），分母取 $a_i$，则 $s_i = \dfrac{b_i - a_i}{a_i} = \dfrac{b_i}{a_i} - 1 \ge -1$（且 $&lt; 0$）！</li>
+                  </ul>
+                </li>
+                <li><strong>打分判据（底部红波浪线 + 绿高亮）</strong>：$s_i \to +1$ 分类越“正确”；$s_i \to 0$ 说明刚好卡在两个簇的边界上；$s_i \to -1$ 说明严重分错（不如搬去邻居家）！把所有样本的 $s_i$ 取平均，即可作为客观挑选最佳 $K$ 的定量指标。</li>
+              </ol>
+            </div>
+
+            <!-- ==================== PART 2 ==================== -->
+            <div class="part-label">PART 2 · 降维与主成分分析（PCA）零基础全拆解</div>
+            <h2>9.4 维数灾难、流形直觉与 PCA 最大投影方差几何 <span class="src">P26–33</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：为什么要给数据“降维瘦身”？——给 3D 茶壶拍一张信息量最大的 2D 照片！</div>
+              <p>现实数据动辄几千上万维（比如一张 $100\times 100$ 的灰度图就是 $10,000$ 维向量）。维度一高就会遭遇<strong>维数灾难（Curse of Dimensionality）</strong>：空间体积指数级膨胀，样本变得极其稀疏、存储和计算巨慢、模型极易过拟合，而且人类根本画不出 1000 维图形来可视化！</p>
+              <p><strong>怎么降维才能丢掉最少的信息？</strong>想象你拿着相机给一个 3D 茶壶拍 2D 照片：如果正对着壶嘴拍，壶身和把手全重叠成一团，信息丢光了；如果从<strong>侧面</strong>拍，壶嘴、壶身、把手舒展开来铺得最宽，一眼就能认出这是茶壶！<strong>PCA（主成分分析）干的正是这件事</strong>：找一个最佳的投影方向 $w$，把所有数据点垂直投影到这条直线上，使得投影后的点云<strong>铺得最开（方差最大，彼此最容易区分）</strong>！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec09/p031.png" alt="数千维人脸图像嵌入到二维低维流形的经典论文图" loading="lazy">
+              <figcaption><strong>图 9：为什么高维数据可以大幅压缩？——数千像素的人脸照片其实只分布在一个低维连续流形（Manifold）上！</strong> <span class="src">P30</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 9）：</strong>这是 2003 年流形学习经典论文（Saul &amp; Roweis）的著名插图。每张人脸照片虽然有几千个像素维度，但当你把它们压缩嵌入到 2D 平面后（看老师红圈标出的左下角与右上角人脸，以及底部一排渐变小图！），你会惊奇地发现：沿着左→右方向其实是<strong>脸从朝左平滑转到朝右</strong>，沿着上→下方向则是<strong>表情从严肃变成大笑</strong>！真正的内在自由度只有 2–3 维——这就是高维数据存在巨大冗余、可以安全降维的物理本质！
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec09/p033.png" alt="二维椭圆点云分别朝 16 个不同方向投影的分散度对比图" loading="lazy">
+              <figcaption><strong>图 10：线性降维的绝美直觉——朝 16 个不同方向投影同一堆 2D 点云，哪个方向最能保留数据结构？</strong> <span class="src">P32</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写标注精讲（图 10：对比黄底方向 K 与红圈方向 O！）</div>
+              <ol>
+                <li><strong>看中心斜椭圆点云与四周 16 条彩色投影线</strong>：把中心那团斜着拉长的黑点，分别朝 16 个角度投影到一维数轴上，旁边画出了投影后点的分布曲线。</li>
+                <li><strong>对比老师黄色荧光笔高亮的两个极端方向</strong>：
+                  <ul>
+                    <li><strong>左下角红圈方向 <code>O</code>（沿椭圆长轴的垂直方向，即短轴压缩）</strong>：投影曲线又高又尖又窄！所有点全挤成一团糊，原本相距甚远的点全叠在了一起——<strong>方差极小，信息损失惨重！</strong></li>
+                    <li><strong>左上角黄底方向 <code>K</code>（沿着椭圆最长的伸展方向投影）</strong>：投影曲线最宽最平缓，点与点拉开得最散——<strong>投影方差最大，信噪比最高，保留了原始数据的主要变化信息！</strong></li>
+                  </ul>
+                </li>
+                <li><strong>左下角红波浪线结论</strong>：PCA 寻找最佳一维投影方向的目标，被精准翻译为数学优化问题——<strong>最大化数据投影后的方差</strong>！</li>
+              </ol>
+            </div>
+
+            <h2>9.5 从零推懂协方差矩阵、特征值方程与 PCA 四步标准手算 <span class="src">P34–39</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础数学扫盲：两个让人望而生畏的名词——“协方差矩阵”和“特征值/特征向量”</div>
+              <ul>
+                <li><strong>协方差矩阵 $\Sigma$（读作 Sigma）</strong>：它是一个 $d \times d$ 的对称方阵，用来体检数据集所有特征的“发散程度与联动关系”。对角线上第 $j$ 格是第 $j$ 个特征自己的方差 $\Var(x_j)$；非对角线 $(j, k)$ 格是特征 $j$ 和特征 $k$ 的协方差 $\Cov(x_j, x_k)$（正数说明同增同减，比如身高和体重；$0$ 说明线性不相关）。一旦数据提前做好了<strong>中心化（每个特征减去自己的平均值，使均值变为 $0$）</strong>，样本协方差矩阵就简单到只剩矩阵乘法：$\Sigma = \frac{1}{n}\sum_{i=1}^n x_i x_i^\top = \frac{1}{n}X X^\top$！</li>
+                <li><strong>特征值 $\lambda$ 与特征向量 $w$（$\Sigma w = \lambda w$）</strong>：通常一个矩阵 $\Sigma$ 乘以一个普通向量 $v$，会把向量既<strong>拉长缩短</strong>又<strong>转歪方向</strong>；但对于矩阵 $\Sigma$ 的某些特殊“本命方向” $w$，乘完 $\Sigma$ 后<strong>方向纹丝不动，仅仅被拉长了 $\lambda$ 倍</strong>（$\Sigma w = \lambda w$）！这个特殊方向 $w$ 就叫<strong>特征向量（Eigenvector）</strong>，拉长倍数 $\lambda$ 就叫<strong>特征值（Eigenvalue）</strong>！下面看老师两页板书，如何仅用 5 行代数把“找最大投影方差”瞬间变成解 $\Sigma w = \lambda w$！</li>
+              </ul>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec09/p035.png" alt="PCA 第一主成分 k=1 投影方差推导为二次型 w^T Sigma w 的课堂板书" loading="lazy">
+              <figcaption><strong>图 11：课堂板书（PCA 推导第 1 页）——证明中心化数据的投影方差 $\Var(w^\top x)$ 恰好等于二次型 $w^\top \Sigma w$！</strong> <span class="src">P34</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 11：把“投影方差”写成优雅的矩阵乘法 $w^\top \Sigma w$）</div>
+              <ol>
+                <li><strong>先看右上角红蓝笔（为什么必须先做“中心化”？）</strong>：方差的定义是 $\Var(Y) = \E\bigl[(Y - \E[Y])^2\bigr]$。对投影后的标量 $Y = w^\top x$，因为我们提前把每个样本都减去了均值（使得样本均值 $\E[x] = 0$），所以投影的均值也是零：
+                  $$\E[w^\top x] = w^\top \E[x] = 0!$$
+                  这样方差公式里减均值的项直接消失，化简为 $\Var(w^\top x) = \E[(w^\top x)^2]$！</li>
+                <li><strong>看左侧蓝笔第 2–3 行（展开平方的绝妙巧技！）</strong>：用 $n$ 个样本的经验平均代替期望：
+                  $$\Var(w^\top x) = \frac{1}{n}\sum_{i=1}^n (w^\top x_i)^2.$$
+                  因为 $w^\top x_i$ 是一个<strong>标量（单个数字）</strong>，一个数字的转置等于它自己，即 $w^\top x_i = x_i^\top w$！所以它的平方可以拆成一左一右对称相乘：
+                  $$(w^\top x_i)^2 = (w^\top x_i)(x_i^\top w) = w^\top \bigl(x_i x_i^\top\bigr) w \quad (\text{看老师蓝圈圈出的左右两个 } w \text{ 与中间灰框 } x_i x_i^\top!).$$</li>
+                <li><strong>第 4–5 行红框（把与下标 $i$ 无关的 $w^\top$ 和 $w$ 提到求和号两边！）</strong>：
+                  $$= w^\top \cdot \underbrace{\left[\frac{1}{n}\sum_{i=1}^n x_i x_i^\top\right]}_{\text{经验协方差矩阵 } \Sigma!} \cdot w = \boxed{w^\top \Sigma w}.$$
+                  顺着长蓝箭头看向右下角：中间方括号里的矩阵正是<strong>协方差矩阵 $\Sigma$</strong>（对角线是各维方差，非对角线是两两协方差，呈对称结构）！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec09/p036.png" alt="PCA 用拉格朗日乘子求解 max w^T Sigma w 导出特征值方程 Sigma w = lambda w 的课堂板书" loading="lazy">
+              <figcaption><strong>图 12：课堂板书（PCA 推导第 2 页）——加上单位长度约束 $\|w\|=1$，用拉格朗日乘子一步导出 $\Sigma w = \lambda w$！</strong> <span class="src">P35</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 12：PCA 为什么等价于求协方差矩阵的最大特征值与特征向量？）</div>
+              <ol>
+                <li><strong>看顶部红框（为什么要加约束 $\|w\| = 1$？）</strong>：如果我们只想找一个“方向”而不限制向量 $w$ 的长度，那把 $w$ 拉长 100 万倍，方差 $w^\top \Sigma w$ 就会无穷大，问题毫无意义！因此必须强制 $w$ 是<strong>单位向量</strong> $\|w\|_2 = 1 \iff w^\top w = 1$（见右侧老师改写成的标准最小化形式：$\min_w\; -w^\top\Sigma w$ s.t. $w^\top w = 1$）。</li>
+                <li><strong>看中间红笔（构造等式约束拉格朗日函数，活学活用第 7 讲知识！）</strong>：
+                  $$L(w, \lambda) = -w^\top \Sigma w + \lambda (w^\top w - 1).$$</li>
+                <li><strong>看蓝笔求梯度置零（必要条件 <code>necessary</code>）</strong>：记住矩阵求导公式 $\nabla_w (w^\top A w) = 2Aw$（当 $A$ 对称时；此处 $\Sigma$ 和单位阵 $I$ 都是对称矩阵！）：
+                  $$\nabla_w L = -2\Sigma w + 2\lambda w = 0.$$</li>
+                <li><strong>最底部蓝框惊艳落幕（注意老师贴心标注的四个词性！）</strong>：约去 $2$ 移项立得：
+                  $$\boxed{\underbrace{\Sigma}_{\text{matrix}} \underbrace{w}_{\text{vector}} = \underbrace{\lambda}_{\text{scalar}} \underbrace{w}_{\text{vector}}} \;\Longrightarrow\; \begin{cases} \lambda:\; \text{eigenvalue（特征值）} \\ w:\; \text{eigenvector（特征向量）} \end{cases}$$</li>
+                <li><strong>那到底选哪一个特征向量当第一主成分？</strong>把 $\Sigma w = \lambda w$ 左右同时左乘 $w^\top$（并利用 $w^\top w = 1$）：
+                  $$\text{投影方差 } = w^\top \Sigma w = w^\top (\lambda w) = \lambda (w^\top w) = \mathbf{\lambda}!$$
+                  <strong>震撼的结论</strong>：投影到特征向量 $w$ 上的方差，<strong>不多不少，正好等于对应的特征值 $\lambda$！</strong>所以想让方差最大，第一主成分 $w_1$ 就选<strong>最大特征值 $\lambda_1$ 对应的单位特征向量</strong>；第二主成分 $w_2$ 选第二大特征值 $\lambda_2$ 对应的单位特征向量，以此类推！</li>
+                <li><strong>顺手秒杀期末判断题 #10！</strong>因为样本协方差矩阵 $\Sigma = \frac{1}{n}\tilde{X}\tilde{X}^\top$ 是<strong>实对称半正定矩阵</strong>，线性代数基本定理保证：① 所有特征值 $\lambda_j \ge 0$；② <strong>不同特征值对应的特征向量（即各主成分方向）必然两两严格正交（$w_i^\top w_j = 0$）</strong> → 期末判断题 #10 <strong>完全正确 ✓</strong>！</li>
+              </ol>
+            </div>
+
+            <div class="box prin">
+              <div class="box-h"><span class="tag">期末大题 #4 满分四步法 + 完整数值演练</span><span>手算 2D 数据降到 1D 的 PCA 全步骤</span><span class="src">P34–38, 期末大题 #4</span></div>
+              <p><strong>例题（期末大题 #4 完整核对！）</strong>：给定 5 个二维样本 $(1,1),\; (2,1),\; (2,3),\; (3,2),\; (4,3)$，要求用 PCA 降到 1 维，求中心化矩阵、样本协方差矩阵 $\Sigma$、最大特征值 $\lambda_1$、第一主成分单位向量 $w_1$ 及方差贡献率。</p>
+              <ol>
+                <li><strong>Step 1 中心化（减均值）</strong>：先算两维均值 $\bar{x}_1 = \frac{1+2+2+3+4}{5} = 2.4$，$\bar{x}_2 = \frac{1+1+3+2+3}{5} = 2.0$，均值向量 $\bar{x} = (2.4, 2.0)^\top$。每个点减去 $\bar{x}$，竖排成 $2\times 5$ 中心化矩阵 $\tilde{X}$：
+                  $$\tilde{X} = \begin{bmatrix} -1.4 &amp; -0.4 &amp; -0.4 &amp; 0.6 &amp; 1.6 \\ -1.0 &amp; -1.0 &amp; 1.0 &amp; 0.0 &amp; 1.0 \end{bmatrix}.$$</li>
+                <li><strong>Step 2 求样本协方差矩阵 $\Sigma = \frac{1}{n}\tilde{X}\tilde{X}^\top$</strong>（考场务必看清题目规定除以 $n$ 还是 $n-1$！此处以课件公式除以 $n=5$ 为例）：
+                  <ul>
+                    <li>$\Sigma_{11} = \frac{1}{5}(1.96+0.16+0.16+0.36+2.56) = \frac{5.2}{5} = 1.04$；</li>
+                    <li>$\Sigma_{22} = \frac{1}{5}(1+1+1+0+1) = \frac{4.0}{5} = 0.80$；</li>
+                    <li>$\Sigma_{12} = \Sigma_{21} = \frac{1}{5}(1.4+0.4-0.4+0+1.6) = \frac{3.0}{5} = 0.60$；</li>
+                  </ul>
+                  即 $\Sigma = \begin{bmatrix} 1.04 &amp; 0.60 \\ 0.60 &amp; 0.80 \end{bmatrix}$。（若按期末样卷大题 #4 给定的已中心化对称矩阵 $\Sigma = \begin{bmatrix} 2.0 &amp; 1.6 \\ 1.6 &amp; 2.0 \end{bmatrix}$，下方交互演示直接内置了该题精确数值！）</li>
+                <li><strong>Step 3 解特征方程 $\det(\Sigma - \lambda I) = 0$，并把特征向量归一化为单位长度 $\|w_1\|_2 = 1$</strong>！
+                  以对称阵 $\Sigma = \begin{bmatrix} 2.0 &amp; 1.6 \\ 1.6 &amp; 2.0 \end{bmatrix}$ 为例：$(2-\lambda)^2 - 1.6^2 = 0 \implies 2 - \lambda = \pm 1.6 \implies \mathbf{\lambda_1 = 3.6,\; \lambda_2 = 0.4}$。代入 $(\Sigma - 3.6I)w_1 = 0$ 得 $-1.6 u_1 + 1.6 u_2 = 0 \implies u_1 = u_2$，取 $(1, 1)^\top$ 后<strong>千万别忘除以长度 $\sqrt{2}$ 归一化</strong>：
+                  $$w_1 = \left(\frac{1}{\sqrt{2}},\; \frac{1}{\sqrt{2}}\right)^\top \approx (0.707,\; 0.707)^\top.$$</li>
+                <li><strong>Step 4 低维投影与累计方差贡献率</strong>：一维新坐标 $z_i = w_1^\top \tilde{x}_i$；第一主成分保留的信息比例（方差贡献率）为：
+                  $$\frac{\lambda_1}{\lambda_1 + \lambda_2} = \frac{3.6}{3.6 + 0.4} = \frac{3.6}{4.0} = \mathbf{90\%}!$$</li>
+              </ol>
+            </div>
+
+            <h2>9.6 PCA 的边界与 2026 前沿生命力：瑞士卷（Supplementary）&amp; 大模型“助手人格轴” <span class="src">P41–46</span></h2>
+
+            <div class="supp-block" data-title="非线性降维（Nonlinear Dimension Reduction：瑞士卷流形）" data-src="原课件 P44 (Supplementary)">
+              <figure class="fig">
+                <img src="../assets/figs/lec09/p044.png" alt="非线性降维瑞士卷流形示意图与课堂手写三点标注" loading="lazy">
+                <figcaption><strong>图 13：PCA 的核心局限——面对卷曲的“瑞士卷（Swiss Roll）”非线性流形，线性投影会把不同卷层拍扁混在一起！</strong> <span class="src">P44 (Supplementary)</span></figcaption>
+              </figure>
+              <div class="board-decode">
+                <div class="board-decode-title">🖊 课堂手写标注精讲（图 13：盯紧老师黑笔画的三个点 $x, x', x''$！）</div>
+                <ol>
+                  <li><strong>看左图 A（3D 卷起来的瑞士卷蛋糕）</strong>：老师在红色外层点了两个点 $x$ 和 $x''$，在紧挨着它下方的蓝色内层点了一个点 $x'$。如果你直接拿尺子在 3D 空间量直线（欧氏）距离，红色点 $x$ 和蓝色点 $x'$ 隔层相望反而显得很近！</li>
+                  <li><strong>但看右图 C（把瑞士卷真正顺着蛋糕皮摊平后的 2D 本质结构！）</strong>：顺着曲面走，红色点 $x$ 和 $x''$ 其实是亲密邻居，而蓝色点 $x'$ 远在千里之外！</li>
+                  <li><strong>结论</strong>：PCA 只能做<strong>刚性旋转 + 线性投影</strong>（类似直接拿平板把瑞士卷拍扁，拍完红层蓝层糊成一团），无法“展开”弯曲的非线性流形！遇到这类高度弯曲结构，需要转向<strong>非线性降维方法</strong>（如 t-SNE、UMAP、流形学习或深度自编码器 Autoencoder）。本页原课件标注为 <code>(Supplementary)</code>，期末不考，只做直觉了解。</li>
+                </ol>
+              </div>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec09/p046.png" alt="Anthropic 2026 前沿研究用 PCA 发现大语言模型助手人格主轴 Assistant Axis" loading="lazy">
+              <figcaption><strong>图 14：2026 前沿实战——Anthropic 用最经典的 PCA 对大模型数百种角色的高维激活降维，发现 PC1 正是“助手人格主轴”！</strong> <span class="src">P44</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 14，百年算法在 2026 大模型时代大放异彩！）：</strong>这是 Anthropic 在 2026 年发表的机制可解释性重磅论文（<code>arxiv.org/pdf/2601.10387</code>）。研究者让大语言模型扮演数百种不同角色（从老师、图书管理员到幽灵、恶魔、智者），提取出大模型内部神经元数千维的<strong>高维激活向量（红波浪线高亮）</strong>，然后仅仅跑了一个最经典的 <strong>PCA</strong>！
+              <p>看右侧 3D 散点图中老师画的<strong>两个大红圈</strong>：横轴第一主成分 <strong>PC1</strong>（方差最大的方向）竟然精准地把所有角色排成了一条连续光谱——右侧红圈聚着 <code>Assistant（助手）、Teacher（教师）、Evaluator（评估者）、Librarian（图书管理员）</code> 等专业乐于助人的角色，左侧红圈则是 <code>Ghost（幽灵）、Demon（恶魔）、Sage（隐士）、Nomad（游牧者）</code> 等幻想/非助手角色！沿着这条 <strong>The Assistant Axis</strong> 调控激活，甚至能有效防止大模型在长对话中“人格漂移”失控！</p>
+            </div>
+
+            <!-- ==================== INTERACTIVE WIDGET ==================== -->
+            <div class="widget" data-widget="unsup-lab">
+              <div class="widget-h"><span class="badge">交互演示</span><span>K-Means 迭代分步器（期末 #3）&amp; PCA 最大投影方差可视化台（期末 #4）</span></div>
+              <div class="widget-b">
+                <p class="widget-note">① <strong>PCA 视图</strong>：内置期末大题 #4 中心化数据，拖动投影方向角 $\theta$ 亲眼观察投影方差何时恰好达到最大特征值 $\lambda_1 = 3.600$（$\theta = 45^\circ$）；② <strong>K-Means 视图</strong>：逐步推演期末大题 #3（初值 $A, D \to$ 更新为 $(2,2)$ 与 $(6.5,2.5)$）！</p>
+                <div class="ctrl">
+                  <div class="seg" id="unsupModeSeg">
+                    <button type="button" class="active" data-mode="pca">PCA 投影角度与方差</button>
+                    <button type="button" data-mode="kmeans">K-Means 迭代分步（期末 #3）</button>
+                  </div>
+                </div>
+                <div class="ctrl" id="pcaCtrls">
+                  <label>投影方向角 $\theta$: <strong id="pcaAngleVal">45°</strong> <input id="pcaAngle" type="range" min="0" max="180" step="1" value="45"></label>
+                  <button class="btn primary" id="pcaBestBtn" type="button">对齐第一主成分 $w_1$</button>
+                </div>
+                <div class="ctrl" id="kmCtrls" style="display:none;">
+                  <button class="btn primary" id="kmStepBtn" type="button">执行下一步迭代</button>
+                  <button class="btn" id="kmResetBtn" type="button">重置初值 (A, D)</button>
+                </div>
+                <canvas id="unsupCanvas" width="660" height="270"></canvas>
+                <div class="stats" id="unsupStats"></div>
+              </div>
+            </div>
+
+            <!-- ==================== SELF-CHECK QA ==================== -->
+            <div class="qa hidden">
+              <div class="q">HW2 Problem 7b（高频易错题）：如果只对数据做“中心化（减均值）”，而不做“标准化（除标准差）”，现在把第 1 个特征的所有数值同时乘以 $100$（例如把身高单位从米换成厘米），PCA 找出的主成分方向和 K-Means 聚类结果还能保持不变吗？<span class="src">P19, P41, HW2 P7b</span></div>
+              <div class="a"><div class="a-body">
+                <p><strong>两者都不能保证不变！</strong></p>
+                <ul>
+                  <li><strong>对 PCA</strong>：第 1 维数值放大 $100$ 倍后，该维的方差会暴涨 $100^2 = 10,000$ 倍！因为 PCA 追求最大投影方差，第一主成分 $w_1$ 会被强行拽向这个数值量纲最大的维度，彻底忽略其他维度里的宝贵变化！</li>
+                  <li><strong>对 K-Means</strong>：欧氏距离平方 $\Delta x_1^2 + \Delta x_2^2$ 中第一项被放大了 $10,000$ 倍，距离几乎完全由第 1 个特征决定，分组结果随之大变。</li>
+                  <li><strong>标准解法</strong>：当各特征量纲不同时，跑 PCA 或 K-Means 之前必须先做 <strong>Z-score 标准化</strong>（每个特征减均值再除以自身标准差，令所有特征方差统一为 $1$）！</li>
+                </ul>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">零基础自测：某数据做 PCA 后得到 3 个特征值分别为 $\lambda_1 = 5.0,\; \lambda_2 = 3.0,\; \lambda_3 = 2.0$。若希望累计保留至少 $80\%$ 的方差信息，最少需要保留几个主成分？若只保留第 1 个主成分，样本投影到 $w_1$ 后的方差是多少？<span class="src">P35–38</span></div>
+              <div class="a"><div class="a-body">
+                <p>总方差为 $\lambda_1 + \lambda_2 + \lambda_3 = 5.0 + 3.0 + 2.0 = 10.0$：</p>
+                <ul>
+                  <li>只保留 1 个主成分时，累计方差贡献率 $= \frac{5.0}{10.0} = 50\% &lt; 80\%$，不够；此时投影后方差恰好等于 <strong>$\lambda_1 = 5.0$</strong>；</li>
+                  <li>保留前 2 个主成分时，累计方差贡献率 $= \frac{5.0 + 3.0}{10.0} = \mathbf{80\%}$，刚好达标！因此最少需要保留 <strong>2 个主成分</strong>。</li>
+                </ul>
+              </div></div>
+            </div>
+
+            <h2>★ 本讲速记</h2>
+            <div class="recap">
+              <div class="card">
+                <h4>K-Means 聚类必背清单</h4>
+                <p>无标签 $Y$ 挖掘结构；Lloyd 交替优化（分配最近中心 + 更新簇均值），每步 $J$ 不增必收敛但非凸怕初值；<br><strong>K-Means++ 按距离平方 $D(x)^2$ 正比抽初始中心</strong>（后续迭代不变）；肘部法则选 $K$（防 $K=n\Rightarrow J=0$）；轮廓系数 $s_i=\frac{b_i-a_i}{\max(a_i,b_i)}\in[-1,1]$；量纲敏感务必标准化。</p>
+              </div>
+              <div class="card">
+                <h4>PCA 四步口诀与性质</h4>
+                <p>① 中心化 $\tilde{x}_i = x_i - \bar{x}$；② 协方差 $\Sigma = \frac{1}{n}\tilde{X}\tilde{X}^\top$；③ 解 $\Sigma w = \lambda w$ 取前 $k$ 大特征值及<strong>单位</strong>特征向量（不同特征值主成分必<strong>正交</strong>）；④ 投影 $z = W_k^\top \tilde{X}$，贡献率 $\frac{\sum_{j=1}^k \lambda_j}{\sum_{j=1}^d \lambda_j}$；仅线性投影，难展瑞士卷。</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

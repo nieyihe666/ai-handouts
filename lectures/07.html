@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>07 支持向量机、对偶与核方法 · 人工智能讲义</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/mathjax-config.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <script src="../assets/nav-data.js"></script>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/app.js"></script>
+  <script defer src="../assets/widgets.js"></script>
+</head>
+<body>
+  <div class="VPDocLayout">
+    <main class="VPDocMain">
+      <div class="VPDocContainer">
+        <div class="content-container">
+          <article class="vp-doc">
+            <div class="lec-kicker">ARTIFICIAL INTELLIGENCE · LECTURE 07</div>
+            <h1>支持向量机、拉格朗日对偶与核方法（零基础详讲版）</h1>
+            <p class="lead">
+              在深度学习统治江湖之前，<strong>支持向量机（Support Vector Machine, SVM）</strong>凭借极其优雅的“最宽马路”几何直觉、严谨的拉格朗日对偶理论与巧夺天工的<strong>核技巧（Kernel Trick）</strong>，曾长期是机器学习皇冠上的明珠。即使你从未学过约束优化或对偶理论，也完全不用发怵——本讲从最朴素的“点到直线距离”讲起，收录<strong>全部 12 张满宽高清原课件与课堂手写板书</strong>，把老师在 PPT 上写下的每一行红蓝笔推导（包括缩放归一化、KKT 几何直观、对偶回代展开、反证法证明支持向量必然存在、Primal vs Dual 实测速度曲线与二维同心圆升维）逐行翻译精讲！
+            </p>
+            <div class="chips">
+              <span class="chip">来源：Lec07-FA26-SVM-DecisionTree Annotated.pdf（52 页）</span>
+              <span class="chip">收录全部 12 张满宽高清原图与板书逐行翻译</span>
+              <span class="chip">1 个交互演示</span>
+              <span class="chip">零基础精读约 60 分钟</span>
+            </div>
+            <div class="ctrl">
+              <button class="btn" id="toggleAllQA" type="button">展开全部答案</button>
+              <span class="ctrl-legend">关联 <strong>HW2 Problem 3 · 期末判断题 #4</strong> · 点击任意大图可进一步全屏放大</span>
+            </div>
+
+            <p><strong>本讲结构</strong> <span class="src">P2–52</span>：① 为什么光把数据分开还不够？最大间隔几何与“缩放归一化”板书转化 → ② 约束优化核心复习：拉格朗日乘子与 KKT 几何直觉（为什么不等式乘子必须 $\ge 0$？）→ ③ SVM 拉格朗日对偶两页全手写板书推导、反证法证明支持向量必存在、Primal vs Dual 速度对比 → ④ 非线性升维、核技巧（Kernel Trick）与 <code>sklearn.svm.SVC</code> 实战 → ⑤ 软间隔 SVM 与五大分类损失函数曲线大统一。</p>
+
+            <!-- ==================== PART 1 ==================== -->
+            <div class="part-label">PART 1 · 硬间隔 SVM：用数学画一条“最宽的马路”</div>
+            <h2>7.1 从可行性问题到最大间隔凸二次规划 <span class="src">P3–7</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：楚河汉界，为什么要修一条尽量宽的“隔离带”？</div>
+              <p>假设平面上有一堆红点（正类 $y=+1$）和一堆蓝点（负类 $y=-1$），我们想画一条直线把它们分开。如果这两堆点之间本来就有空隙，你能画出<strong>无穷多条</strong>合法的直线——但有的直线紧紧贴着红点，有的紧紧贴着蓝点。试想一下：以后来了一个带一点测量误差的新红点，紧贴红点的直线立刻就把它误判成蓝点了！</p>
+              <p><strong>SVM 的绝妙想法</strong>：不要随便画一条细线，而要在红点和蓝点之间<strong>修一条尽可能宽的直马路（Margin，间隔）</strong>，让马路的中心线（决策边界）离两边最近的样本“一样远”！这样容错空间最大，对未来新样本的<strong>泛化能力</strong>最强。而那些刚好踩在马路两条路沿上的“最前排样本”，就像顶住马路宽度的柱子一样，被称为<strong>支持向量（Support Vectors）</strong>。</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec07/p004.png" alt="最大化分类间隔基本设定与可行性问题原图" loading="lazy">
+              <figcaption><strong>图 1：SVM 的基本数学设定——把两类标签记为 $y \in \{-1, +1\}$，单纯要求全部分对只是一个有无穷多解的可行性问题</strong> <span class="src">P3</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 1，零基础符号扫盲）：</strong>先认识一下本讲最常出现的几个符号：
+              <ul>
+                <li><strong>输入样本 $x^{(n)} \in \R^d$</strong>：第 $n$ 个样本，是一个有 $d$ 个数字（特征）的列向量。</li>
+                <li><strong>类别标签 $y^{(n)} \in \{-1, +1\}$</strong>：注意！Logistic 回归里标签常用 $\{0, 1\}$，但 SVM 里特意用 <strong>$\{-1, +1\}$</strong>（图中标红）。好处是什么？看老师用红色波浪线重点划出的式子：$y^{(n)}(w^\top x^{(n)} + b) \ge 0$！如果 $w^\top x^{(n)} + b &gt; 0$（正侧）且 $y^{(n)} = +1$，两者相乘为正；如果 $w^\top x^{(n)} + b &lt; 0$（负侧）且 $y^{(n)} = -1$，负负得正相乘依然为正！<strong>一个不等式就把“正类分对”和“负类分对”两件事合二为一了！</strong></li>
+                <li><strong>看右上角手绘红蓝两根路沿线</strong>：中间实线是决策超平面 $w^\top x + b = 0$（向量 $w$ 垂直于这条线，叫做<strong>法向量</strong>），上方虚线 $w^\top x + b = +1$ 和下方虚线 $w^\top x + b = -1$ 是马路的两条路沿，马路总宽度标在右上角：$\frac{2}{\|w\|}$。为什么是 $\frac{2}{\|w\|}$？马上看图 2 和图 3 的板书推导！</li>
+              </ul>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec07/p006.png" alt="点到超平面距离公式与最大化最小间隔的板书推导" loading="lazy">
+              <figcaption><strong>图 2：课堂板书——用高中“点到直线距离公式”精确翻译“马路最宽”，并手算 $(1,1)$ 到 $x_1+x_2=0$ 的距离</strong> <span class="src">P4</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 2：点到超平面距离与最小间隔）</div>
+              <ol>
+                <li><strong>先看右上角老师随手举的 2D 数值例子（红笔坐标系 + 红色大椭圆）</strong>：
+                  <ul>
+                    <li>直线是 $x_1 + x_2 = 0$（即法向量 $w = (1, 1)^\top$，偏置 $b = 0$，法向量长度 $\|w\| = \sqrt{1^2 + 1^2} = \sqrt{2}$）。</li>
+                    <li>取右上角的一个点 $x = (1, 1)$，求它到直线 $x_1 + x_2 = 0$ 的垂直距离。套用高中解析几何点到直线距离公式 $\frac{|Ax_0 + By_0 + C|}{\sqrt{A^2+B^2}}$：
+                      $$d = \frac{|1 + 1|}{\sqrt{2}} = \frac{2}{\sqrt{2}} = \sqrt{2}.$$
+                      你用勾股定理也能一眼验证：点 $(1,1)$ 到原点 $(0,0)$ 的连线恰好垂直于 $x_1+x_2=0$，长度正是 $\sqrt{1^2+1^2}=\sqrt{2}$！</li>
+                  </ul>
+                </li>
+                <li><strong>推广到任意 $d$ 维空间（左侧红框公式）</strong>：第 $n$ 个样本 $x^{(n)}$ 到超平面 $w^\top x + b = 0$ 的几何距离为：
+                  $$\gamma^{(n)} = \frac{|w^\top x^{(n)} + b|}{\|w\|} = \frac{y^{(n)}(w^\top x^{(n)} + b)}{\|w\|}.$$
+                  为什么绝对值号可以直接去掉、换成乘以 $y^{(n)}$？因为我们假设所有样本都被正确分类了，所以 $y^{(n)}$ 与 $w^\top x^{(n)} + b$ 必然同号，乘积非负，正好等于绝对值！</li>
+                <li><strong>翻译“马路最宽”（下方红框 + 左下角优化问题）</strong>：所有样本中<strong>离超平面最近</strong>的那个距离记作 $\gamma = \min_{n} \gamma^{(n)}$（也就是所有样本都满足 $\gamma^{(n)} \ge \gamma$）。SVM 的目标就是调整 $(w, b)$ 让这个最小安全距离 $\gamma$ 越大越好：
+                  $$\max_{w, b}\; \gamma \qquad \text{s.t.} \quad \frac{y^{(n)}(w^\top x^{(n)} + b)}{\|w\|} \ge \gamma,\; \forall n \in \{1,\dots,N\}.$$
+                  （注：<code>s.t.</code> 是 subject to 的缩写，意思是“受限于以下约束条件”；$\forall$ 读作“对任意”。）</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec07/p007.png" alt="SVM 目标函数从最大化间隔转化为最小化 w 范数平方的完整板书" loading="lazy">
+              <figcaption><strong>图 3：课堂板书——三步神级变形：利用缩放不变性把复杂的分式优化变成光滑凸二次规划 $\min \|w\|_2^2$！</strong> <span class="src">P5</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 3：为什么 $\max \gamma$ 变成了 $\min \frac{1}{2}\|w\|_2^2$？）</div>
+              <ol>
+                <li><strong>看右上角老师写的大括号示例（缩放不变性）</strong>：
+                  $$\left.\begin{aligned} x_1 + x_2 &= 0 \\ 2x_1 + 2x_2 &= 0 \end{aligned}\right\}$$
+                  这两个方程画出来的是<strong>同一条直线</strong>！也就是说，把 $(w, b)$ 同时放大 $k$ 倍（老师红笔写 $w \to kw,\; b \to kb,\; k&gt;0$），超平面本身纹丝不动，所有点到它的几何距离 $\gamma$ 也纹丝不动！</li>
+                <li><strong>第一步变形（中间黄底红椭圆：强制固定尺度）</strong>：既然 $(w, b)$ 可以自由伸缩而不改变直线，那我们干脆把不等式左边的分母 $\|w\|$ 乘到右边，变成 $y^{(n)}(w^\top x^{(n)}+b) \ge \|w\|\cdot\gamma$，然后<strong>人为规定尺度 $\|w\|\cdot\gamma = 1$</strong>（黄色荧光笔高亮！）。立刻推出两件美事：
+                  <ul>
+                    <li>单侧间隔变成了 $\gamma = \dfrac{1}{\|w\|}$（下方的红色圆圈！因此双侧马路总宽就是 $\dfrac{2}{\|w\|}$）；</li>
+                    <li>约束条件里讨厌的分母 $\|w\|$ 彻底消失，变成干净的线性不等式：$y^{(n)}(w^\top x^{(n)} + b) \ge 1$！</li>
+                  </ul>
+                </li>
+                <li><strong>第二步变形（底部红笔等价链 + 右侧 <code>diff.</code> 标注）</strong>：最大化 $\frac{1}{\|w\|}$ 和最大化 $\frac{1}{\|w\|^2}$ 等价（因为 $\|w\| &gt; 0$，单调递增），而最大化一个正数的倒数，又完全等价于<strong>最小化分母本身</strong>：
+                  $$\max \frac{1}{\|w\|} \iff \max \frac{1}{\|w\|^2} \iff \min \|w\|_2^2.$$
+                  为什么要平方成 $\|w\|_2^2$ 而不是直接最小化 $\|w\|_2$？看老师在右侧红框上方特意写下的英文词 <strong><code>diff.</code>（differentiable，可微！）</strong>：$\|w\|_2 = \sqrt{w_1^2+\dots+w_d^2}$ 带着根号在原点不可微、求导极麻烦，平方去掉根号后 $\|w\|_2^2 = w^\top w$ 既处处光滑可微又是严格凸的二次函数！再在前面顺手乘个常数 $\frac{1}{2}$，求导时指数 $2$ 刚好约掉，干净利落！</li>
+              </ol>
+            </div>
+
+            <div class="box def">
+              <div class="box-h"><span class="tag">硬间隔 SVM 原问题（Primal Problem）</span><span>标准凸二次规划（Convex QP）</span><span class="src">P5–7, HW2 P3</span></div>
+              $$\min_{w \in \R^d,\, b \in \R} \; \frac{1}{2}\|w\|_2^2 \qquad \text{s.t.} \quad 1 - y^{(n)}(w^\top x^{(n)} + b) \le 0, \quad n = 1,\dots,N.$$
+              <p><strong>零基础核查性质</strong>：目标函数 $\frac{1}{2}\|w\|_2^2$ 是一个光滑的碗状<strong>凸函数</strong>，约束条件 $1 - y^{(n)}(w^\top x^{(n)} + b) \le 0$ 全是关于 $(w, b)$ 的<strong>一次线性不等式</strong>（构成凸多面体可行域）。所以整个问题是标准的<strong>凸优化问题</strong>——没有烦人的局部极小值陷阱，任何满足 KKT 条件的点都是全局唯一最优解！</p>
+            </div>
+
+            <!-- ==================== PART 2 ==================== -->
+            <div class="part-label">PART 2 · 约束优化补习：拉格朗日对偶与 KKT 条件的几何本质</div>
+            <h2>7.2 为什么拉格朗日乘子能让“有约束”变“无约束”？KKT 几何直观 <span class="src">P8–20</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：没学过约束优化？用“山坡撞围栏”30 秒秒懂 KKT！</div>
+              <p>如果没任何约束，找山谷最低点只要走到脚下平的地方（梯度 $\nabla f(x) = 0$）就行。但现在规定你<strong>不能跨出围栏</strong>（可行域 $g(x) \le 0$），最低点可能有两种情况：</p>
+              <ol>
+                <li><strong>最低点本来就在围栏里面</strong>（$g(x^*) &lt; 0$）：围栏压根没拦着你！此时就像无约束一样，直接满足 $\nabla f(x^*) = 0$，围栏给你的“推力”（拉格朗日乘子 $\lambda^*$）为 <strong>$0$</strong>。</li>
+                <li><strong>你一路下坡，一头撞在围栏上停住了</strong>（$g(x^*) = 0$）：你之所以停住，是因为你想继续下坡的方向（负梯度 $-\nabla f(x^*)$）刚好<strong>垂直顶向围栏外面</strong>（约束梯度 $\nabla g(x^*)$ 方向）！如果稍微偏一点角度，你就能贴着围栏继续往下滑。因此，最优点处“下坡拉力 $-\nabla f(x^*)$”一定和“围栏阻挡方向 $\nabla g(x^*)$”<strong>方向完全一致</strong>，即 $-\nabla f(x^*) = \lambda^* \nabla g(x^*)$ 且推力系数 <strong>$\lambda^* \ge 0$</strong>！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec07/p015.png" alt="等式约束最优点梯度平行几何直观与板书例题" loading="lazy">
+              <figcaption><strong>图 4：课堂板书——用极简圆上求最小 $x_1+x_2$ 的例子，亲眼看见等式约束下 $-\nabla f(x^*)$ 与 $\nabla c_i(x^*)$ 必然平行</strong> <span class="src">P13</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 4：等式约束的拉格朗日乘子从哪来？）</div>
+              <ol>
+                <li><strong>看右上角老师圈出的极简例题</strong>：$\min\; x_1 + x_2$，约束条件（等式约束）为 $x_1^2 + x_2^2 = 2$（即圆心在原点、半径为 $\sqrt{2}$ 的圆周）。老师用蓝笔把约束改写成标准形式：$c(x) = x_1^2 + x_2^2 - 2 = 0$。</li>
+                <li><strong>画图找最优解（右下角圆图）</strong>：目标函数 $x_1+x_2 = C$ 是一族斜率为 $-1$ 的平行直线，越往左下移，$C$ 越小。一直往左下推到刚好与圆相切的点，就是最优点 <strong>$x^* = (-1, -1)$</strong>（图中红点）！</li>
+                <li><strong>现场算两个梯度向量（图中红蓝两列向量）</strong>：
+                  <ul>
+                    <li>目标函数的<strong>负梯度</strong>（下降最快的方向）：$f(x)=x_1+x_2 \implies \nabla f = (1,1)^\top \implies -\nabla f(x^*) = \begin{pmatrix}-1\\ -1\end{pmatrix}$（红笔）；</li>
+                    <li>约束函数的<strong>梯度</strong>（圆周的法线方向）：$c(x)=x_1^2+x_2^2-2 \implies \nabla c(x) = \begin{pmatrix}2x_1\\ 2x_2\end{pmatrix}$，代入 $x^*=(-1,-1)$ 得 $\nabla c(x^*) = \begin{pmatrix}-2\\ -2\end{pmatrix}$（蓝笔）！</li>
+                  </ul>
+                </li>
+                <li><strong>惊人发现（左下方蓝红板书三行）</strong>：你看 $\begin{pmatrix}-1\\ -1\end{pmatrix}$ 和 $\begin{pmatrix}-2\\ -2\end{pmatrix}$ 恰好成比例（平行）！也就是一定存在一个实数缩放因子 $\lambda \in \R$（这里 $\lambda = \frac{1}{2}$），使得：
+                  $$-\nabla f(x^*) = \lambda \cdot \nabla c_i(x^*) \;\Longleftrightarrow\; \nabla f(x^*) + \lambda \nabla c_i(x^*) = 0 \;\Longleftrightarrow\; \nabla \Bigl[\underbrace{f(x^*) + \lambda c_i(x^*)}_{\text{Lag.（拉格朗日函数！）}}\Bigr] = 0.$$
+                  <strong>原来拉格朗日函数根本不是天上掉下来的神秘魔法——它只是“两个梯度平行”这句话的紧凑代数写法！</strong></li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec07/p016.png" alt="不等式约束为什么乘子必须非负的左右对比图" loading="lazy">
+              <figcaption><strong>图 5：课堂板书——对比等式约束（左）与不等式约束（右），一眼看懂为什么不等式乘子必须 $\mu^* \ge 0$！</strong> <span class="src">P14</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 5：为什么不等式约束要求 $\mu^* \ge 0$？）</div>
+              <ol>
+                <li><strong>左图（等式约束 $h(x)=0$：只能在红圈圆周上走）</strong>：假设你站在右上角点 $(1,1)$，那里目标梯度和圆法线也平行，只不过是<strong>反方向</strong>（对应 $\mu &lt; 0$），它是圆周上的<strong>极大值</strong>点，因为受限于圆周不能往圆里走。</li>
+                <li><strong>右图（黄色高亮：不等式约束 $c(x) \le 0$，即整个实心红圆盘内部都能走！）</strong>：看老师在右上角蓝点 $\tilde{x}$ 处画的<strong>红色向内弯箭头</strong>！在 $\tilde{x}$ 处，约束梯度 $\nabla f_1(\tilde{x})$ 指向圆外（斜向右上），而目标下降方向 $-\nabla f_0(\tilde{x})$ 却指向<strong>圆内</strong>（斜向左下，反向！）。因为现在允许走进圆盘内部，站在 $\tilde{x}$ 往圆内一迈步目标函数立马变小——所以 $\tilde{x}$ <strong>绝对不可能是最小值点</strong>！</li>
+                <li><strong>结论（底部英文总结）</strong>：对于不等式约束 $g(x) \le 0$ 的最小值点 $x^*$（左下角红点），下降方向 $-\nabla f(x^*)$ 与指向可行域外部的 $\nabla g(x^*)$ <strong>不仅要平行，还必须严格同向（same direction）</strong>！写成等式 $-\nabla f(x^*) = \mu^* \nabla g(x^*)$ 时，比例系数必须非负：<strong>$\mu^* \ge 0$</strong>（见左上角老师画的双红箭头强调）！</li>
+              </ol>
+            </div>
+
+            <div class="box def">
+              <div class="box-h"><span class="tag">KKT 四大黄金条件（必背！）</span><span>解决不等式约束问题 $\min f(x)\text{ s.t. } g_i(x)\le 0$ 的核心工具</span><span class="src">P15–19</span></div>
+              <p>构造拉格朗日函数 $L(x, \lambda) = f(x) + \sum_{i=1}^m \lambda_i g_i(x)$（此处沿用 SVM 习惯记不等式乘子为 $\lambda_i$）。若 $x^*, \lambda^*$ 是一对最优原/对偶解（且满足凸性 + Slater 强对偶条件），则充要条件是同时满足以下 <strong>4 条 KKT 条件</strong>：</p>
+              <ol>
+                <li><strong>原问题可行性（Primal Feasibility）</strong>：$g_i(x^*) \le 0,\; \forall i$（解必须在围栏内）；</li>
+                <li><strong>对偶可行性（Dual Feasibility）</strong>：$\lambda_i^* \ge 0,\; \forall i$（图 5 刚证完的同向条件）；</li>
+                <li><strong>驻点条件（Stationarity）</strong>：$\nabla_x L(x^*, \lambda^*) = \nabla f(x^*) + \sum_{i=1}^m \lambda_i^* \nabla g_i(x^*) = 0$（拉格朗日函数对原变量求导为 0）；</li>
+                <li><strong>互补松弛条件（Complementary Slackness，超级高频考点！）</strong>：
+                  $$\lambda_i^* \cdot g_i(x^*) = 0, \quad \forall i.$$
+                  <strong>大白话翻译</strong>：两个数相乘等于 $0$，至少有一个是 $0$！也就是说，要么样本老老实实待在围栏内部（$g_i(x^*) &lt; 0$），此时围栏没发力（$\lambda_i^* = 0$）；要么围栏发了力（$\lambda_i^* &gt; 0$），那这个点必然紧紧顶在围栏边界上（$g_i(x^*) = 0$）！</li>
+              </ol>
+            </div>
+
+            <!-- ==================== PART 3 ==================== -->
+            <div class="part-label">PART 3 · SVM 拉格朗日对偶全手写板书推导与支持向量本质</div>
+            <h2>7.3 对偶问题逐行板书推导、支持向量存在性证明与 Primal vs Dual <span class="src">P24–29</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：原问题不是已经很好了吗，为什么要大费周章转成“对偶问题”？</div>
+              <p>原问题求的是超平面法向量 $w \in \R^d$ 和偏置 $b$。看起来挺简单，但有两个场景会让原问题彻底抓瞎：① 假如你处理的是基因数据或文本数据，样本只有 $N=200$ 条，但特征维数高达 $d=50,000$ 维（甚至后面用高斯核映射到<strong>无穷维</strong>！），直接求 $w$ 根本存不下也算不动；② 原问题里样本 $x^{(n)}$ 直接和 $w$ 相乘，没法套用后面惊艳的“核技巧”。</p>
+              <p><strong>转成对偶问题（Dual Problem）后</strong>：我们把主角从 $(w, b)$ 换成每个样本对应的拉格朗日乘子 $\lambda_1, \dots, \lambda_N$。你会惊奇地发现：不仅未知数个数从 $d$ 变成了 $N$，而且公式里<strong>所有的样本只以两两内积 $x_n^\top x_k$ 的形式出现</strong>！下面紧跟老师的两页全手写板书，一行不漏把对偶问题推出来！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec07/p029.png" alt="SVM 拉格朗日函数对 w 和 b 求偏导置零的课堂板书" loading="lazy">
+              <figcaption><strong>图 6：课堂板书（对偶推导第 1 页）——写出 SVM 拉格朗日函数，令 $\nabla_w L = 0$ 与 $\nabla_b L = 0$ 消去原变量</strong> <span class="src">P24 上</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 6：第一步——求驻点条件）</div>
+              <ol>
+                <li><strong>看第一行蓝笔（写出拉格朗日函数并检查凸性）</strong>：SVM 原问题的约束写成 $\le 0$ 标准型是 $1 - y_n(w^\top x_n + b) \le 0$，给每个约束配一个非负乘子 $\lambda_n \ge 0$，加起来得到：
+                  $$\inf_{w, b} L(w, b, \lambda) = \underbrace{\frac{1}{2}\|w\|^2}_{\text{凸二次项}} + \underbrace{\sum_{n=1}^N \lambda_n \bigl(1 - y_n(w^\top x_n + b)\bigr)}_{\text{关于 } w,b \text{ 是线性项}} \quad \longleftarrow \text{convex（整体关于 } w,b \text{ 是凸函数！）}$$
+                  因为是无约束凸函数求下确界（$\inf$），直接对 $w$ 和 $b$ 求偏导并令它们等于 $0$，就能找到全局最小值！</li>
+                <li><strong>看第二行蓝笔 + 右侧红框（对向量 $w$ 求梯度 $\nabla_w L = 0$）</strong>：
+                  <ul>
+                    <li>$\frac{1}{2}\|w\|^2 = \frac{1}{2}w^\top w$ 对 $w$ 求导正好是 $w$；</li>
+                    <li>把求和项展开，含 $w$ 的部分是 $-\sum_{n=1}^N \lambda_n y_n (w^\top x_n)$（看老师用三个红圈标出的系数 $\lambda_n, y_n, w^\top$ 和向上的蓝箭头），它对 $w$ 求导就是 $-\sum_{n=1}^N \lambda_n y_n x_n$！</li>
+                  </ul>
+                  令导数为 $0$，立刻得到 SVM 最著名的结论（右侧红框）：
+                  $$\nabla_w L = w - \sum_{n=1}^N \lambda_n y_n x_n = 0 \;\Longrightarrow\; \boxed{w^* = \sum_{n=1}^N \lambda_n y_n x_n}.$$
+                  <strong>震撼的含义</strong>：最优超平面的法向量 $w^*$，竟然只是所有训练样本 $x_n$ 的<strong>加权线性组合</strong>（而且权重是 $\lambda_n y_n$）！</li>
+                <li><strong>看第三行红框（对标量 $b$ 求偏导 $\nabla_b L = 0$）</strong>：原式中含 $b$ 的只有 $-\sum_{n=1}^N \lambda_n y_n b$（看红箭头指着的 $+b$），对 $b$ 求导得：
+                  $$\nabla_b L = -\sum_{n=1}^N \lambda_n y_n = 0 \;\Longleftrightarrow\; \sum_{n=1}^N \lambda_n y_n = 0.$$
+                  （为什么这里必须要等于 $0$？因为 $L$ 关于 $b$ 是一次函数，如果 $b$ 前面的系数不为 $0$，让 $b \to \pm\infty$ 就会把 $\inf_{w,b} L$ 砸到 $-\infty$！所以对偶问题里必须带上这个等式约束 $\sum_{n=1}^N \lambda_n y_n = 0$！）</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec07/p030.png" alt="将 w* 和 b 条件回代拉格朗日函数化简得到 SVM 对偶目标的完整彩色板书" loading="lazy">
+              <figcaption><strong>图 7：课堂板书（对偶推导第 2 页）——把 $w^* = \sum \lambda_n y_n x_n$ 代回 $L$，彩色高亮逐项合并推出对偶目标 $\Gamma(\lambda)$！</strong> <span class="src">P24 下</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 7：手把手带你算完最容易看晕的二次项展开！）</div>
+              <p>很多零基础同学一看到双求和号 $\sum\sum$ 就头晕，老师在这一页特意用<strong>黄、粉、绿、蓝四种荧光笔</strong>把每一项拆开对齐，跟着颜色走一遍就全懂了：</p>
+              <ol>
+                <li><strong>第 1–2 行（代入 $w^*$）</strong>：对偶函数记为 $\Gamma(\lambda) = L(w^*, b^*, \lambda)$。把刚求出的 $w^* = \sum_{n=1}^N \lambda_n y_n x_n$（注意在第二个位置为了不和外层下标 $n$ 撞车，特意换用下标 $k$，写成 $\sum_{k=1}^N \lambda_k y_k x_k$，绿色高亮！）代入原拉格朗日函数：
+                  $$\Gamma(\lambda) = \underbrace{\frac{1}{2}\left\|\sum_{n=1}^N \lambda_n y_n x_n\right\|^2}_{\text{黄色高亮第一大项}} + \sum_{n=1}^N \lambda_n \left(1 - y_n \left[\Bigl(\sum_{k=1}^N \lambda_k y_k x_k\Bigr)^\top x_n + b\right]\right).$$</li>
+                <li><strong>展开右半边的括号，拆出三小项（第 3–4 行）</strong>：
+                  <ul>
+                    <li><strong>乘以 $1$</strong>（粉红高亮）：得到 $+\sum_{n=1}^N \lambda_n$；</li>
+                    <li><strong>乘以 $-y_n b$</strong>（天蓝高亮 + 灰色斜线划掉的方框）：把常数 $b$ 提到求和号外，得到 $-b \sum_{n=1}^N \lambda_n y_n$。刚才图 6 红框已经证了 $\sum_{n=1}^N \lambda_n y_n = 0$，所以<strong>这一项直接划掉等于 $0$！</strong>（连偏置 $b$ 也神奇消失了！）</li>
+                    <li><strong>乘以 $-y_n (\sum_k \lambda_k y_k x_k)^\top x_n$</strong>（第 4 行大圆圈负号 <code>-</code>）：把蓝框里的 $\lambda_n y_n$ 塞进里面的求和号，再把向量内积 $x_k^\top x_n$ 写成对称的 $x_n^\top x_k$，得到：
+                      $$- \sum_{n=1}^N \sum_{k=1}^N \lambda_n \lambda_k y_n y_k x_n^\top x_k.$$</li>
+                  </ul>
+                </li>
+                <li><strong>展开左边的黄色平方项（看右下角老师红笔补的代数小贴士！）</strong>：很多同学忘了向量的和的平方怎么展开，老师红笔写出公式 $\bigl(\sum a_i\bigr)^2 = \sum_{i=1}^n \sum_{j=1}^n a_i a_j$！套用到这里（$a_n = \lambda_n y_n x_n$）：
+                  $$+\frac{1}{2}\left\|\sum_{n=1}^N \lambda_n y_n x_n\right\|^2 = +\frac{1}{2}\sum_{n=1}^N \sum_{k=1}^N \lambda_n \lambda_k y_n y_k x_n^\top x_k \quad (\text{第 3 行黄色高亮！}).$$</li>
+                <li><strong>最后一步合并同类项（最底部黑笔！）</strong>：你看！黄色项的系数是 <strong>$+\frac{1}{2}$</strong>，蓝色项的系数是 <strong>$-1$</strong>，后面一长串双求和长得一模一样！$+\frac{1}{2} - 1 = -\frac{1}{2}$！于是最终 SVM 对偶目标函数优雅出炉：
+                  $$\Gamma(\lambda) = \sum_{n=1}^N \lambda_n - \frac{1}{2}\sum_{n=1}^N \sum_{k=1}^N \lambda_n \lambda_k y_n y_k (x_n^\top x_k).$$</li>
+              </ol>
+            </div>
+
+            <div class="box prin">
+              <div class="box-h"><span class="tag">硬间隔 SVM 对偶问题（Dual Problem）</span><span>HW2 Problem 3a–b 必考完整形式</span><span class="src">P24–27, HW2 P3</span></div>
+              $$\max_{\lambda \in \R^N} \; \sum_{n=1}^N \lambda_n - \frac{1}{2}\sum_{n=1}^N \sum_{k=1}^N \lambda_n \lambda_k y_n y_k (x_n^\top x_k) \qquad \text{s.t.} \quad \lambda_n \ge 0\;\;(\forall n), \quad \sum_{n=1}^N \lambda_n y_n = 0.$$
+              <p><strong>从对偶解 $\lambda^*$ 还原回超平面 $(w^*, b^*)$ 与预测公式</strong>：</p>
+              <ul>
+                <li>法向量：$w^* = \sum_{n=1}^N \lambda_n^* y_n x_n = \sum_{n \in \text{SV}} \lambda_n^* y_n x_n$（只对 $\lambda_n^* &gt; 0$ 的支持向量求和！）；</li>
+                <li>偏置 $b^*$：随便挑一个支持向量 $x_s$（满足 $\lambda_s^* &gt; 0$），由互补松弛必有 $y_s(w^{*\top}x_s + b^*) = 1$，两边同乘 $y_s$（因为 $y_s^2 = 1$！）立得：
+                  $$b^* = y_s - w^{*\top} x_s = y_s - \sum_{n \in \text{SV}} \lambda_n^* y_n (x_n^\top x_s);$$</li>
+                <li>对新样本 $x$ 做预测：$\hat{y} = \sign\Bigl(\sum_{n \in \text{SV}} \lambda_n^* y_n (x_n^\top x) + b^*\Bigr)$。</li>
+              </ul>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec07/p035.png" alt="用互补松弛条件和反证法证明至少存在一个支持向量的课堂板书" loading="lazy">
+              <figcaption><strong>图 8：课堂板书——用互补松弛与“反证法”严格证明：最优解中必然至少存在一个支持向量（$\exists n',\; \lambda_{n'}^* \ne 0$）！</strong> <span class="src">P26</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 8：为什么一定能找到支持向量来算 $b^*$？）</div>
+              <p>上面说“随便挑一个 $\lambda_s^* &gt; 0$ 的支持向量就能反解 $b^*$”——但有爱钻牛角尖的同学会问：“万一所有样本的 $\lambda_n^*$ 全都是 $0$ 呢？那不就找不到支持向量了吗？”老师用极其干净的 4 行<strong>反证法</strong>打消了这个顾虑：</p>
+              <ol>
+                <li><strong>顶部蓝笔（写出互补松弛条件 <code>Comp-Slack</code>）</strong>：对每个样本 $n$，都有 $\lambda_n^* \cdot \bigl(1 - y_n(w^\top x_n + b)\bigr) = 0$。</li>
+                <li><strong>灰色方框命题（Claim）与右边方框 <code>反证</code></strong>：我们声称必然存在至少一个下标 $n'$，使得 $\lambda_{n'}^* \ne 0$（也就是必有支持向量）。<strong>假设不成立</strong>，即对所有 $n$ 都有 $\lambda_n^* = 0$。</li>
+                <li><strong>第 3 行推导（灰色小框 $w^* = 0$）</strong>：代入刚证好的公式 $w^* = \sum_{n=1}^N \lambda_n^* y_n x_n$，既然所有 $\lambda_n^*$ 都是 $0$，立刻推出 <strong>$w^* = 0$</strong>！</li>
+                <li><strong>第 4–5 行导出荒谬矛盾（底部大叉 ✗）</strong>：把 $w^* = 0$ 代回原问题的可行性约束（<code>constraint</code>）$1 - y_n(w^\top x_n + b) \le 0$，含 $w$ 的项灰飞烟灭，只剩下：
+                  $$1 - y_n \cdot b \le 0 \;\Longleftrightarrow\; b \cdot y_n \ge 1, \quad \forall n.$$
+                  <strong>荒谬在哪里？</strong>看老师画的箭头指向 $y_n \in \{-1, +1\}$：数据集中既有正类（$y_n = +1$）又有负类（$y_n = -1$），这就要求实数 $b$ 同时满足 $b \ge 1$ <strong>并且</strong> $-b \ge 1$（即 $b \le -1$）——世上不可能存在一个数既 $\ge 1$ 又 $\le -1$！<strong>矛盾 ✗！</strong></li>
+                <li><strong>推论（稀疏性的魔法）</strong>：支持向量必然存在，且通常只占全部样本的极少数。那些远离马路边界的点（$y_n(w^{*\top}x_n+b^*) &gt; 1$）其乘子必为 $\lambda_n^* = 0$——<strong>就算把所有非支持向量全部删掉重新训练，SVM 画出的超平面纹丝不动！</strong></li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec07/p038.png" alt="线性 SVM 求解原问题与对偶问题随特征维度 d 和样本数 n 变化的训练时间实测对比图" loading="lazy">
+              <figcaption><strong>图 9：课堂实测曲线——什么时候解原问题（Primal）、什么时候解对偶问题（Dual）？看 $d$ 与 $n$ 的大小对比！</strong> <span class="src">P28</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 9，工程选型黄金法则）：</strong>看图中老师用红圈标出的两条横轴（<code>Number of features d</code> 与 <code>Number of samples n</code>）和纵轴（<code>Fit time (s)</code>）：
+              <ul>
+                <li><strong>左图（固定样本数 $n = 200$，不断增大特征维数 $d$ 从 $100$ 到 $5000$）</strong>：原问题（蓝线 <code>LinearSVC, dual=False</code>）需要求 $d$ 个参数 $w$，维数越高耗时直线飙升；而对偶问题（橙线 <code>dual=True</code>）只求 $n=200$ 个乘子 $\lambda$，<strong>几乎保持贴地平飞，极快！</strong></li>
+                <li><strong>右图（固定特征数 $d = 200$，不断增大样本数 $n$ 从 $100$ 到 $5000$）</strong>：形势瞬间反转！对偶问题（橙线 <code>SVC, linear kernel</code>）需要计算并存储 $n \times n$ 的核/内积矩阵，随着样本数 $n$ 增大，时间呈平方/超线性暴涨（$n=5000$ 时超过 2 秒）；而原问题（蓝线 <code>dual=False</code>）只求 $200$ 个参数，稳如泰山贴地飞行！</li>
+                <li><strong>一句话记住考试/工程口诀</strong>：<strong>特征数 $d \gg$ 样本数 $n$（或要用非线性核）时，选对偶（Dual）</strong>；<strong>样本数 $n \gg$ 特征数 $d$ 且只需线性分类时，选原问题（Primal）</strong>！</li>
+              </ul>
+            </div>
+
+            <!-- ==================== PART 4 ==================== -->
+            <div class="part-label">PART 4 · 非线性升维与核技巧（KERNEL TRICK）</div>
+            <h2>7.4 线性不可分怎么办？升维魔法与核技巧 <span class="src">P30–37</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：桌子上的红蓝豆子用直尺分不开？——“猛拍一下桌子！”</div>
+              <p>想象一张桌子上撒了一圈红豆子（外圈）和一团蓝豆子（圆心）。你在 2D 桌面上拿直尺怎么比划都不可能一刀把红豆和蓝豆切开（这叫<strong>线性不可分</strong>）。</p>
+              <p>现在你有一个奇思妙想：如果按豆子离圆心的远近，让外圈红豆子高高飞到空中，让圆心蓝豆子留在桌面上——此时在 <strong>3D 空中</strong>，你只要水平横插一张平板（一个普通线性超平面），就能把空中的红豆和桌上的蓝豆彻底一刀切开！等切完后再把平板的切痕投影回 2D 桌面，就是一条完美的圆形边界！这就是<strong>特征映射升维 $\phi(x)$</strong> 的绝妙思想。</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec07/p042.png" alt="二维同心圆通过映射升至三维线性可分示意图与引理18标注" loading="lazy">
+              <figcaption><strong>图 10：经典升维示例——二维同心圆经 $\phi(x)=(x_1, x_2, x_1^2+x_2^2)$ 升至三维后被水平超平面轻松切分！</strong> <span class="src">P32</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写标注逐项精讲（图 10：为什么升维总能变线性可分？）</div>
+              <ol>
+                <li><strong>看左上角老师红笔画的坐标轴和两个同心圆</strong>：在原始二维平面 $(x_1, x_2)$ 里，蓝点落在内圆（$x_1^2+x_2^2 &lt; 0.5$），红点落在外圆（$x_1^2+x_2^2 &gt; 0.8$），任何直线都切不开。</li>
+                <li><strong>沿红色波浪线 <code>x → φ(x)</code> 跳到右上角 3D 图</strong>：老师用红笔标出具体的三维坐标 $(x_1, x_2, x_1^2 + x_2^2)$（加粗箭头指向新增的第三维 $z = x_1^2 + x_2^2$）。半径大的红点瞬间被抬升到 $z &gt; 0.8$ 的碗口，半径小的蓝点留在 $z &lt; 0.5$ 的碗底！</li>
+                <li><strong>向下切一刀，再按 $\phi^{-1}$ 投影回左下角 2D 图</strong>：在 3D 里只需要一个极其简单的水平平面 $z = 0.65$（即 $0\cdot x_1 + 0\cdot x_2 + 1\cdot z - 0.65 = 0$）就完成了 100% 精准线性切分！把它写回原 2D 坐标，就是圆方程 $x_1^2 + x_2^2 = 0.65$！</li>
+                <li><strong>看右侧绿色荧光笔高亮的「引理 18」</strong>：<strong>“当原始维度 $d$ 有限时，一定存在更高的维度 $\tilde{d}$，使得样本在空间 $\R^{\tilde{d}}$ 中线性可分！”</strong></li>
+              </ol>
+            </div>
+
+            <div class="box ex">
+              <div class="box-h"><span class="tag">零基础手算：核技巧（Kernel Trick）到底省了什么劲？</span><span>以二维二次多项式核 $K(u, v) = (u^\top v)^2$ 为例</span><span class="src">P33–34</span></div>
+              <p>升维虽好，但有个致命麻烦：如果原始特征有 $d = 1000$ 维，构造所有二次交叉项 $\phi(x)$ 会暴涨到约 $50$ 万维，算一次内积要疯掉！</p>
+              <p><strong>核技巧的惊天妙招</strong>：回看前面 SVM 对偶问题和预测公式——我们<strong>从来不需要单独知道 $\phi(x)$ 长什么样，我们只需要知道两个升维向量的内积 $\phi(u)^\top \phi(v)$</strong>！</p>
+              <p>来亲手算个 2D 小例子验证！设两个二维向量 $u = (u_1, u_2)^\top,\; v = (v_1, v_2)^\top$，定义一个三维特征映射 $\phi(x) = \bigl(x_1^2,\; \sqrt{2}x_1 x_2,\; x_2^2\bigr)^\top$：</p>
+              <ul>
+                <li><strong>笨办法（先显式升维再算高维内积）</strong>：
+                  $$\phi(u)^\top \phi(v) = u_1^2 v_1^2 + 2 u_1 u_2 v_1 v_2 + u_2^2 v_2^2.$$</li>
+                <li><strong>核技巧（直接在低维原空间算内积再平方！）</strong>：
+                  $$K(u, v) := (u^\top v)^2 = (u_1 v_1 + u_2 v_2)^2 = u_1^2 v_1^2 + 2 u_1 u_2 v_1 v_2 + u_2^2 v_2^2 \equiv \phi(u)^\top \phi(v)!$$</li>
+              </ul>
+              <p><strong>一模一样！</strong>我们在低维空间只算一次极快的 $K(u, v)$，就等价于在超高维（甚至 <strong>RBF 高斯核</strong> $K(u, v) = \exp\!\left(-\frac{\|u-v\|_2^2}{2\sigma^2}\right)$ 经泰勒展开后隐式对应的<strong>无穷维</strong>！）特征空间里做了内积，完全跳过了显式升维的计算灾难！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec07/p045.png" alt="scikit-learn 中 SVC 类默认使用 RBF 高斯核的 API 文档截图" loading="lazy">
+              <figcaption><strong>图 11：工程实战——<code>sklearn.svm.SVC</code> 默认就采用 <code>kernel='rbf'</code>（高斯核），并附带了大样本耗时提醒</strong> <span class="src">P35</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 11）：</strong>看老师在 <code>scikit-learn</code> 官方文档上用<strong>红框重点圈出的 <code>kernel='rbf'</code></strong>：
+              <ul>
+                <li>在调用 <code>SVC(C=1.0, kernel='rbf', degree=3, gamma='scale')</code> 时，默认就是威力最强的 <strong>RBF 径向基（高斯）核</strong>，能够拟合极其灵活的非线性弯曲边界；也可以切换为 <code>'linear'</code>（线性核）、<code>'poly'</code>（多项式核，由 <code>degree</code> 控制次数）等。</li>
+                <li><strong>顺便读一下官方文档第 2 行英文提示（呼应图 9！）</strong>：<code>The fit time scales at least quadratically with the number of samples and may be impractical beyond tens of thousands of samples.</code> —— 因为核 SVM 走的是对偶问题，需要构造 $n \times n$ 核矩阵，当样本量超过几万时训练耗时至少按 $O(n^2)$ 暴涨，此时文档建议改用走原问题的 <code>LinearSVC</code> 或 <code>SGDClassifier</code>！</li>
+              </ul>
+            </div>
+
+            <div class="box exam">
+              <div class="box-h"><span class="tag">期末判断题 #4 高频考点</span><span>Kernel SVM 与深度神经网络的本质区别</span><span class="src">期末判断题 #4, Lec10 P17</span></div>
+              <p><strong>原题考点</strong>：“在经典核方法（Kernel SVM）中，核函数对应的特征映射通常是<strong>预先固定</strong>的；而在深度神经网络中，特征提取过程通常<strong>随训练一起调整</strong>。” → <strong>完全正确 ✓！</strong></p>
+              <p><strong>零基础助记</strong>：Kernel SVM 就像给你选定了一副固定的“升维眼镜”（比如 RBF 核或二次多项式核），镜片度数在训练前就定死了；而深度神经网络（第 10 讲）会把“怎么造特征 $\phi(x;\theta)$”也变成可学习的参数，边看数据边自己磨镜片！</p>
+            </div>
+
+            <!-- ==================== PART 5 ==================== -->
+            <div class="part-label">PART 5 · 软间隔 SVM（SUPPLEMENT）与五大分类损失函数大统一</div>
+            <h2>7.5 容忍噪声的软间隔 SVM 与合页损失（Hinge Loss） <span class="supp-badge">软间隔与实现为 Supplement · 期末不考</span> <span class="src">P49–52</span></h2>
+
+            <div class="supp-block" data-title="软间隔 SVM（Soft-Margin SVM）与工程代码实现" data-src="原课件 P49, P52 (Supplement)">
+              <div class="intuition">
+                <div class="intuition-h">💡 零基础直觉：如果数据里混进了一个“叛徒噪点”怎么办？</div>
+                <p>现实数据几乎不可能 100% 干净。哪怕原本完美可分的两堆点里，仅仅混进了一个标错标签的噪点，硬间隔 SVM 的铁律 $y^{(n)}(w^\top x^{(n)}+b) \ge 1$ 就会瞬间<strong>无解</strong>（或者为了迁就这一个离群点，把原本宽敞的大马路挤成一条歪歪扭扭的小窄缝，导致严重过拟合）！</p>
+                <p><strong>软间隔（Soft-Margin SVM）的妥协智慧</strong>：允许少数样本“违规”——给每个样本发一张可调的“违规罚款额度”（<strong>松弛变量 $\xi_n \ge 0$</strong>），把硬条件放宽成 $y^{(n)}(w^\top x^{(n)}+b) \ge 1 - \xi_n$，但不能白违规，每违规一点就要在目标函数里交 $C\cdot \xi_n$ 的罚款：
+                $$\min_{w, b, \xi \ge 0}\; \frac{1}{2}\|w\|_2^2 + C \sum_{n=1}^N \xi_n \quad \Longleftrightarrow \quad \min_{w, b}\; \frac{1}{2}\|w\|_2^2 + C \sum_{n=1}^N \underbrace{\max\bigl(0,\, 1 - y^{(n)}(w^\top x^{(n)} + b)\bigr)}_{\text{合页损失 Hinge Loss！}}.$$
+                惩罚系数 $C$ 越大，越严厉打击违规（趋向硬间隔，易过拟合）；$C$ 越小，越宽容离群点（马路更宽，正则化更强）。原课件 <strong>P49（软间隔 SVM）</strong>与 <strong>P52（SVM 实现代码）</strong>均标为 <code>(Supplement)</code>，期末不考。</p>
+              </div>
+            </div>
+
+            <p><em>（注意区分：下方 P50–51 的“Logistic $\{-1,+1\}$ 损失统一视角与五大损失曲线对比”<strong>不是</strong> Supplement，其中 Logistic $\{-1,+1\}$ 损失求导与凸性已直接作为<strong>期末大题 #1</strong> 考察！）</em></p>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec07/p051.png" alt="平方损失、Hinge 损失、交叉熵损失、感知器损失与 0-1 损失对比曲线" loading="lazy">
+              <figcaption><strong>图 12：前半学期分类模型大统一——把 0-1 损失、Hinge 损失（SVM）、交叉熵损失（Logistic）与平方损失画在同一张图上！</strong> <span class="src">P41</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 12，看懂横轴就打通任督二脉！）：</strong>横轴是 $y f(x; w)$（函数间隔）：<strong>越往右（$&gt;0$）说明分得越对、信心越足；越往左（$&lt;0$）说明分得越错！</strong>右下角紫色高亮给出了好损失函数的铁律——<strong>应当随着 $y f(x;w)$ 增大而单调减小</strong>。逐条对比图中的 5 条曲线：
+              <ul>
+                <li><strong>黑色点线（0-1 损失）</strong>：最理想的分类错误计数（分对罚 0、分错罚 1），但它是阶梯状<strong>不连续、不可微且非凸</strong>，优化不动，因此大家都在找它的光滑凸“替代品”（Surrogate Loss）。</li>
+                <li><strong>绿色虚线（Hinge 损失 = 软间隔 SVM）</strong>：像一扇合页一样在 $y f(x) = 1$ 处折平！只要样本分得足够对（$y f(x) \ge 1$），损失<strong>精确等于 $0$</strong>——这直接解释了为什么远离边界的样本对 SVM 毫无贡献（$\lambda_n = 0$，解具有<strong>稀疏性</strong>）！</li>
+                <li><strong>红色实线（交叉熵损失 = Logistic 回归）</strong>：处处光滑可微，向右侧指数级趋近于 $0$ 但<strong>永远严格大于 $0$</strong>——所以每一个训练样本都会对 Logistic 回归的决策边界产生微小拉扯（不稀疏，但能输出良好校准的概率）。</li>
+                <li><strong>红棕色点划线（平方损失 = 线性回归硬做分类）</strong>：看右侧 $y f(x) &gt; 1$ 之后！曲线竟然<strong>重新抬头狂飙上升</strong>！意思是：如果一个正样本分得“太对了”（比如 $y f(x) = 3$），平方损失反而重罚它 $(1-3)^2 = 4$！这就是为什么绝对不要直接用平方损失做分类的根本几何原因！</li>
+              </ul>
+            </div>
+
+            <!-- ==================== INTERACTIVE WIDGET ==================== -->
+            <div class="widget" data-widget="svm-lab">
+              <div class="widget-h"><span class="badge">交互演示</span><span>硬间隔 SVM 最大间隔与支持向量交互探索器（含 HW2 P3c）</span></div>
+              <div class="widget-b">
+                <p class="widget-note">切换 1D 数轴（拖动最近正样本 $x_+$ 观察 $w^*, b^*$ 与间隔总宽度实时变化）、2D 最大间隔与 2D 同心圆核升维三种视角，亲手感受支持向量 $\lambda_i &gt; 0$ 的决定性作用！</p>
+                <div class="ctrl">
+                  <div class="seg" id="svmModeSeg">
+                    <button type="button" class="active" data-mode="1d">1D 课堂/HW2 例题</button>
+                    <button type="button" data-mode="2d">2D 最大间隔可视化</button>
+                    <button type="button" data-mode="rbf">2D 同心圆 → 升维核映射</button>
+                  </div>
+                  <label id="svmShiftWrap">右侧最近正类 $x_+$: <strong id="svmShiftVal">1.0</strong> <input id="svmShift" type="range" min="0.2" max="2.5" step="0.1" value="1.0"></label>
+                </div>
+                <canvas id="svmCanvas" width="660" height="260"></canvas>
+                <div class="stats" id="svmStats"></div>
+              </div>
+            </div>
+
+            <!-- ==================== SELF-CHECK QA ==================== -->
+            <div class="qa hidden">
+              <div class="q">课堂 Quiz / HW2 P3c（零基础完整手算）：给定一维样本 $(-2,-1),\; (-1,-1),\; (1,+1),\; (3,+1)$，求硬间隔 SVM 的 $w^*, b^*$、支持向量、每个样本的拉格朗日乘子 $\lambda_i^*$、最近样本距离及间隔总宽度。<span class="src">P29, HW2 P3c</span></div>
+              <div class="a"><div class="a-body">
+                <p><strong>第一步（直觉找决策面和支持向量）</strong>：把 4 个点画在数轴上：负类在 $-2, -1$，正类在 $+1, +3$。两类之间最宽的空隙是从 $-1$ 到 $+1$，正中央的决策面显然是 $x = 0$，刚好卡在空隙边缘的两个点 <strong>$x_2 = -1$（负）与 $x_3 = +1$（正）就是支持向量</strong>！而 $-2$ 和 $+3$ 远离边界，必有 $\lambda_1^* = \lambda_4^* = 0$。</p>
+                <p><strong>第二步（用路沿方程精确解 $w^*, b^*$）</strong>：两个支持向量恰好满足等号 $y_i(w x_i + b) = 1$：
+                $$\begin{cases} (-1)\cdot(w\cdot(-1) + b) = 1 \;\Longrightarrow\; w - b = 1, \\ (+1)\cdot(w\cdot(+1) + b) = 1 \;\Longrightarrow\; w + b = 1. \end{cases}$$
+                两式相加得 $2w = 2 \implies \mathbf{w^* = 1}$，相减得 $\mathbf{b^* = 0}$！</p>
+                <p><strong>第三步（算间隔与对偶乘子 $\lambda^*$）</strong>：
+                <ul>
+                  <li>最近点到决策面距离：$\gamma = \frac{1}{|w^*|} = \mathbf{1}$；间隔总宽度 $= \frac{2}{|w^*|} = \mathbf{2}$。</li>
+                  <li>由 $w^* = \sum \lambda_i^* y_i x_i = \lambda_2^*(-1)(-1) + \lambda_3^*(+1)(+1) = \lambda_2^* + \lambda_3^* = 1$，以及 $\sum \lambda_i^* y_i = -\lambda_2^* + \lambda_3^* = 0$，立刻解出 <strong>$\lambda_2^* = \lambda_3^* = 0.5,\; \lambda_1^* = \lambda_4^* = 0$</strong>！</li>
+                </ul></p>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">零基础概念辨析：在硬间隔 SVM 训练好之后，如果我们把某个“非支持向量”从训练集里删掉，或者把它往远离超平面的方向再挪远 100 米，重新训练出的超平面会改变吗？<span class="src">P26</span></div>
+              <div class="a"><div class="a-body">
+                <p><strong>完全不会改变！</strong>因为该样本原本就严格落在马路外面（$y_n(w^{*\top}x_n+b^*) &gt; 1$），对应的拉格朗日乘子 $\lambda_n^* = 0$，对 $w^* = \sum \lambda_n^* y_n x_n$ 和所有 KKT 条件贡献都为 $0$。删掉它或把它推得更远后，原来的 $(w^*, b^*, \lambda^*)$ 依然 100% 满足所有 KKT 条件，因而仍然是唯一全局最优解！</p>
+              </div></div>
+            </div>
+
+            <h2>★ 本讲速记</h2>
+            <div class="recap">
+              <div class="card">
+                <h4>硬间隔几何与 KKT 四条件</h4>
+                <p>归一化后原问题 $\min \frac{1}{2}\|w\|_2^2$ s.t. $y_n(w^\top x_n+b)\ge 1$；单侧间隔 $\frac{1}{\|w\|}$，总宽 $\frac{2}{\|w\|}$；<br>KKT 互补松弛：$\lambda_n^* &gt; 0 \implies y_n(w^{*\top}x_n+b^*)=1$（支持向量，反证法证必存在）；非支持向量 $\lambda_n^*=0$。</p>
+              </div>
+              <div class="card">
+                <h4>对偶、核技巧与损失大统一</h4>
+                <p>对偶只含内积 $x_n^\top x_k \to K(x_n,x_k)$；<strong>$d \gg n$ 选 Dual，$n \gg d$ 选 Primal</strong>；RBF 高斯核隐式映射无穷维；软间隔 $\iff$ Hinge Loss $\max(0, 1-yf(x))$ + $\ell_2$ 正则；Kernel SVM 特征映射预先固定，DL 端到端学习。</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

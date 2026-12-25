@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>05 模型评估、正则化与近端梯度 · 人工智能讲义</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/mathjax-config.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <script src="../assets/nav-data.js"></script>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/app.js"></script>
+  <script defer src="../assets/widgets.js"></script>
+</head>
+<body>
+  <div class="VPDocLayout">
+    <main class="VPDocMain">
+      <div class="VPDocContainer">
+        <div class="content-container">
+          <article class="vp-doc">
+            <div class="lec-kicker">ARTIFICIAL INTELLIGENCE · LECTURE 05</div>
+            <h1>回归评估、正则化与近端梯度下降（零基础详讲版）</h1>
+            <p class="lead">
+              一个学生把模拟题的每一个标点符号都背得滚瓜烂熟（训练集满分），一上真正考场换了数字却考了零分——这就是机器学习的头号噩梦：<strong>过拟合（Overfitting）</strong>。本讲从完全零基础出发，用<strong>10 张满宽高清原课件与课堂手写板书</strong>，带你走完从“怎么评判回归好坏”到“如何用正则化治过拟合、用近端梯度解 LASSO”的完整链路：包括 $R^2$ 的直角三角形几何、Ridge（$\ell_2$）与 LASSO（$\ell_1$）的菱形切点及标普 500 股票实战，最后逐行翻译张老师 4 页最硬核的手写板书——<strong>次微分 $\partial |x|$、Proximal-GD 配方等价证明、一维软阈值推导与高维逐坐标解耦证明</strong>！
+            </p>
+            <div class="chips">
+              <span class="chip">来源：Lec05-FA26-Reg-PGD Annotated.pdf（42 页）</span>
+              <span class="chip">收录 10 张满宽高清原图与板书逐行翻译</span>
+              <span class="chip">1 个交互演示</span>
+              <span class="chip">零基础精读约 50 分钟</span>
+            </div>
+            <div class="ctrl">
+              <button class="btn" id="toggleAllQA" type="button">展开全部答案</button>
+              <span class="ctrl-legend">关联 <strong>HW1 Problem 2 &amp; Problem 6</strong> · 点击任意大图可进一步全屏放大</span>
+            </div>
+
+            <p><strong>本讲结构</strong> <span class="src">P2–42</span>：① 回归评估指标（MSE、MAE、$R^2$ 的直角三角形勾股几何）→ ② 过拟合、欠拟合与多重共线性 → ③ 正则化双雄（Ridge $\ell_2$ vs LASSO $\ell_1$ 几何切点 + 12 只美股实战路径）→ ④ 当目标函数带尖点不可微：次梯度与近端梯度下降（Proximal-GD / ISTA 软阈值全板书推导）。</p>
+
+            <div class="box def">
+              <div class="box-h"><span class="tag">零基础符号速查卡</span><span>本讲会遇到的 6 个核心记号，一分钟扫盲</span><span class="src">课前热身</span></div>
+              <ul>
+                <li><strong>真实值 $y^{(i)}$、预测值 $\hat{y}^{(i)}$、均值 $\bar{y}$</strong>：头顶戴小尖帽 $\hat{y}$ 表示“模型猜出来的值”；头顶画横杠 $\bar{y} = \frac{1}{n}\sum_{i=1}^n y^{(i)}$ 表示所有样本真实值的平均值；$\mathbf{1} = (1, 1, \dots, 1)^\top$ 是全 1 向量。</li>
+                <li><strong>$\ell_2$ 范数平方 $\|w\|_2^2$</strong>：把参数向量 $w=(w_1,\dots,w_d)^\top$ 的每一项平方再相加：$\|w\|_2^2 = w_1^2 + w_2^2 + \dots + w_d^2$（处处光滑可导）。</li>
+                <li><strong>$\ell_1$ 范数 $\|w\|_1$</strong>：把每一项取绝对值再相加：$\|w\|_1 = |w_1| + |w_2| + \dots + |w_d|$（在任何坐标等于 $0$ 处出现尖角，不可求普通导数）。</li>
+                <li><strong>次微分集合 $\partial h(x)$</strong>：当凸函数 $h$ 在尖点没有唯一切线时，所有“垫在函数下方的支撑切线斜率”组成的<strong>集合</strong>（注意它是个集合，所以我们用“属于”号 $\in$ 而不是等号 $=$！）。</li>
+                <li><strong>近端算子 $\prox_h(x)$</strong>：读作“proximal operator”，定义为 $\prox_h(x) := \argmin_z \bigl\{\frac{1}{2}\|z - x\|_2^2 + h(z)\bigr\}$，直觉是“既想离点 $x$ 尽量近，又想让 $h(z)$ 尽量小”的折中点！</li>
+                <li><strong>符号函数 $\sign(v)$</strong>：正数输出 $+1$，负数输出 $-1$，$0$ 输出 $0$。</li>
+              </ul>
+            </div>
+
+            <!-- ==================== PART 1 ==================== -->
+            <div class="part-label">PART 1 · 回归评估几何、过拟合与多重共线性</div>
+            <h2>5.1 MSE、MAE 与决定系数 $R^2$ 的直角三角形几何 <span class="src">P3–13</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：MSE 看大小容易糊涂，$R^2$ 是“和瞎猜平均值比，我赢了多少？”</div>
+              <p>假设你的房价预测模型算出来的均方误差 $\text{MSE} = \frac{1}{n}\sum_{i=1}^n(y^{(i)}-\hat{y}^{(i)})^2 = 100$。这算好还是算烂？如果房价单位是“亿元”，误差 10 亿那烂透了；如果单位是“元”，误差 10 块钱简直是神仙！为了消除量纲、给出一个“百分制体检分”，统计学家引入了<strong>决定系数 $R^2$</strong>：</p>
+              <ul>
+                <li>拿一个<strong>最偷懒的笨蛋基线</strong>当参照物：不管输入啥特征，永远盲猜所有人的平均值 $\bar{y}$！它的总误差平方和叫 <strong>SST</strong>（Total Sum of Squares）$= \sum(y^{(i)} - \bar{y})^2$；</li>
+                <li>而我们模型的实际误差平方和叫 <strong>SSE</strong>（Sum of Squares for Error）$= \sum(y^{(i)} - \hat{y}^{(i)})^2$；</li>
+                <li><strong>$R^2 := 1 - \frac{\text{SSE}}{\text{SST}}$</strong>：我们的误差越小，$\frac{\text{SSE}}{\text{SST}}$ 越接近 $0$，$R^2$ 就越接近满分 $1$！如果我们的模型在测试集上预测得比“闭眼瞎猜均值”还离谱（$\text{SSE} &gt; \text{SST}$），那 $R^2$ 甚至可以是<strong>负数</strong>！</li>
+              </ul>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec05/p005.png" alt="决定系数 R^2 的直角三角形几何分解原课件与批注" loading="lazy">
+              <figcaption><strong>图 1：课堂批注——在精确最小二乘解下，SST、SSR、SSE 正好组成一个 $n$ 维空间的直角三角形！</strong> <span class="src">P5</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂批注逐项精讲（图 1：为什么 $R^2$ 就是 $\cos^2\theta$？）</div>
+              <ol>
+                <li><strong>看右侧红大括号里的三个向量长度平方</strong>：把 $n$ 个样本的真实值、预测值、均值分别写成 $n$ 维向量 $y, \hat{y}, \bar{y}\mathbf{1}$：
+                  <ul>
+                    <li><strong>总离差平方和 $\text{SST} = \|y - \bar{y}\mathbf{1}\|_2^2$</strong>（图中红色斜边，代表数据原本的波动总量）；</li>
+                    <li><strong>回归平方和 $\text{SSR} = \|\hat{y} - \bar{y}\mathbf{1}\|_2^2$</strong>（图中洋红底边，粉/绿/青荧光笔标出：是“模型成功解释出来的波动”）；</li>
+                    <li><strong>残差平方和 $\text{SSE} = \|y - \hat{y}\|_2^2$</strong>（图中黄色直角边 $\varepsilon = y - \hat{y}$，是“模型没解释完的误差”）。</li>
+                  </ul>
+                </li>
+                <li><strong>看红色波浪线 + 双箭头：<code>SST = SSR + SSE</code> 与直角三角形</strong>：在线性回归的<strong>精确最小二乘解</strong>下，残差向量 $y - \hat{y}$ 严格垂直于特征列空间（因此垂直于 $\hat{y} - \bar{y}\mathbf{1}$）！于是三条边围成一个完美的<strong>直角三角形</strong>，由小学就学过的勾股定理立得 $\text{SST} = \text{SSR} + \text{SSE}$！</li>
+                <li><strong>看底部从左到右四个直角三角形的动态演变</strong>：设红边与洋红边夹角为 $\theta$，那么 $R^2 = 1 - \frac{\text{SSE}}{\text{SST}} = \frac{\text{SSR}}{\text{SST}} = \cos^2\theta \in [0, 1]$！从左往右看：随着夹角 $\theta$ 越来越小，黄色误差边 $\varepsilon$ 越来越短、预测向量越来越贴近真实向量，$R^2$ 也越来越逼近 $1$！</li>
+              </ol>
+            </div>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：欠拟合像“还没复习就裸考”，过拟合像“把模拟卷原题死背下来”</div>
+              <p>假设有 $n$ 个散点（其实只是在一条柔和的 U 型曲线上加了点随机测量误差）。如果你只画一条直线去硬穿（<strong>欠拟合 Underfitting</strong>），连训练集都对不上；但如果你用 $n-1$ 次超高阶多项式（右上角 Vandermonde 方程 $X\hat{w}=y$）去强行穿过每一个点，虽然训练集误差降到了完美的 $0$，曲线却在点与点之间疯狂上蹿下跳，一旦来了新测试点误差直接爆炸——这就是<strong>过拟合（Overfitting）</strong>！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec05/p009.png" alt="欠拟合、恰当拟合与高阶多项式过拟合对比图" loading="lazy">
+              <figcaption><strong>图 2：欠拟合（太简单）、恰当拟合（鲁棒平滑）与过拟合（把噪音都死记硬背下来）的鲜明对比</strong> <span class="src">P9</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 2）：</strong>看老师在图中的三处红笔提示：
+              <ul>
+                <li><strong>右上角手绘红坐标系</strong>：只要多项式阶数够高（比如 $n$ 个点用 $n-1$ 次多项式），解线性方程就能让曲线 100% 穿过每一个训练红点，但这根线在两点之间剧烈弯折，彻底失去了预测趋势的能力；</li>
+                <li><strong>下排左图（Underfitted）</strong>：用直线硬套 U 型数据，训练和测试表现都很差；</li>
+                <li><strong>下排中图（红双箭头指着 <code>Good Fit/Robust</code>）</strong>：这才是我们梦寐以求的温和二次曲线——不强求穿过每个噪点，却精准抓住了数据的真实大规律！</li>
+                <li><strong>下排右图（红双箭头指着 <code>Overfitted</code>）</strong>：曲线像过山车一样拼命去迎合每一个随机抖动的噪点，<strong>“训练集上好，测试集上差”</strong>！</li>
+              </ul>
+            </div>
+
+            <div class="box warn">
+              <div class="box-h"><span class="tag">工程避坑与诊断箱</span><span>多重共线性 + 治过拟合五板斧 &amp; 治欠拟合三板斧</span><span class="src">P7–13</span></div>
+              <ul>
+                <li><strong>多重共线性（Multicollinearity）</strong>：如果两个输入特征几乎一模一样（比如同时输入“身高（厘米）”和“身高（米）”），$X^\top X$ 就会近似不可逆（最小特征值接近 0，条件数 $\kappa$ 极大），稍微动一下数据，解出来的权重 $w$ 就会剧烈暴涨（一个 $+10000$、一个 $-10000$ 互相抵消），严重过拟合！排查法：画特征相关性热力图，尽量避免高相关冗余特征（经验阈值 $|r| &lt; 0.5$）。</li>
+                <li><strong>治过拟合五板斧</strong>：① 收集更多训练数据；② 降低模型复杂度（降多项式阶数 / 减特征）；③ <strong>加正则化（本讲核心！）</strong>；④ 早停（Early Stopping）；⑤ 集成学习（Bagging / Dropout 等）。</li>
+                <li><strong>治欠拟合三板斧</strong>：① 换更强的模型 / 增加非线性复杂度；② 构造更有信息量的新特征；③ 减弱正则化惩罚。</li>
+              </ul>
+            </div>
+
+            <!-- ==================== PART 2 ==================== -->
+            <div class="part-label">PART 2 · 正则化双雄：RIDGE（ℓ₂）与 LASSO（ℓ₁）</div>
+            <h2>5.2 给权重戴上“紧箍咒”：为什么 LASSO 能自动把无用特征砍成 0？ <span class="src">P14–22</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：过拟合的罪魁祸首往往是“权重系数太大”——罚它！</div>
+              <p>高阶多项式之所以会像过山车一样剧烈抖动，是因为它的系数 $w_j$ 动辄几万、几十万，用巨大的正负项互相拉扯来硬凑每个噪点。怎么按住这些发疯的权重？非常简单——在原本的损失函数后面，人为加上一笔<strong>“大权重罚款”</strong>（称为<strong>正则项 Regularizer</strong>）：</p>
+              $$\text{总目标} = \underbrace{\text{数据拟合误差}}_{\text{逼你好好做题}} + \underbrace{\lambda \cdot \text{对权重大小的惩罚}}_{\text{不准把参数调得太大！}}.$$
+              <p>其中超参数 $\lambda &gt; 0$（课件中有时也叫 $\alpha$）就像罚款力度：$\lambda = 0$ 就是不管不顾的普通最小二乘（OLS）；$\lambda$ 越大，模型越老实、权重被压得越接近 $0$！按罚款的计算方式不同，诞生了机器学习最著名的两大流派——<strong>用平方和罚款的 Ridge（$\ell_2$）</strong>和<strong>用绝对值和罚款的 LASSO（$\ell_1$）</strong>。</p>
+            </div>
+
+            <div class="box def">
+              <div class="box-h"><span class="tag">三大正则化模型</span><span>Ridge（岭回归）· LASSO（套索回归）· Elastic Net</span><span class="src">P14–19, HW1 P6</span></div>
+              <ul>
+                <li><strong>Ridge 岭回归（$\ell_2$ 正则化）</strong>：
+                  $$\min_w \; \frac{1}{2}\|Xw - y\|_2^2 + \frac{\lambda}{2}\|w\|_2^2.$$
+                  <strong>一步求导得唯一闭式解</strong>：令梯度 $X^\top(Xw - y) + \lambda w = 0 \implies (X^\top X + \lambda I)w = X^\top y \implies$
+                  $$w_{\text{ridge}}^* = (X^\top X + \lambda I)^{-1}X^\top y.$$
+                  <strong>巨大福利</strong>：哪怕 $X^\top X$ 存在多重共线性甚至不可逆，给对角线加上 $\lambda I$（$\lambda &gt; 0$）之后，所有特征值整体上抬 $\lambda &gt; 0$，矩阵立刻变得<strong>严格正定、必然可逆</strong>，彻底消灭数值爆炸！（特别地，若特征正交 $X^\top X = I$，则解为等比压缩 $w_j^* = \frac{z_j}{1+\lambda}$——除非原本就是 0，否则永远不会被压成精确的 0！）</li>
+                <li><strong>LASSO 套索回归（$\ell_1$ 正则化）</strong>：
+                  $$\min_w \; \frac{1}{2}\|Xw - y\|_2^2 + \lambda\|w\|_1.$$
+                  用绝对值之和 $\|w\|_1 = \sum_{j=1}^d |w_j|$ 罚款。虽然在坐标为 0 处不可微、<strong>没有一般闭式解</strong>，但它有一项 Ridge 做不到的逆天绝技：<strong>能把无关紧要的特征权重精确压缩成 $0$（自动特征选择 / 稀疏解）</strong>！</li>
+                <li><strong>Elastic Net（弹性网络）</strong>：同时加上 $\lambda_1\|w\|_1 + \frac{\lambda_2}{2}\|w\|_2^2$，兼具 LASSO 的稀疏选特征与 Ridge 处理高度相关特征的稳定性。</li>
+              </ul>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec05/p018.png" alt="二次损失等高线与 L1 菱形惩罚热力图叠加产生坐标轴上的稀疏解" loading="lazy">
+              <figcaption><strong>图 3：从“目标相加”视角看 LASSO——椭圆碗（上）加上菱形金字塔（下），最低点直接被拽到坐标轴上！</strong> <span class="src">P17</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 3）：</strong>这张热力图把 LASSO 为什么会产生零解画得像魔法一样直白！
+              <ul>
+                <li><strong>左上图</strong>是原始平方误差的椭圆等高线，红叉 $\times$ 是无正则 OLS 的最优解（此时 $b_1 \ne 0,\; b_2 \ne 0$，两个特征都保留）；</li>
+                <li><strong>左下图</strong>是 $\ell_1$ 正则项 $|b_1| + |b_2|$ 的等高线——注意它是一座尖端朝下、沿着坐标轴有四条锐利折痕的<strong>菱形倒金字塔</strong>，最低点在原点蓝叉；</li>
+                <li><strong>右图（两者直接相加）</strong>：把上面的深蓝椭圆谷底和下面的菱形沟槽一叠加，原来的红叉最优解顺着菱形在 $b_2$ 轴上的折痕一路滑落，新的最低点（黄叉）大幅向 $b_2$ 轴靠拢——只要罚系数 $\lambda$ 再稍微大一点，最低点就会稳稳卡在 $b_2$ 轴上（$b_1 = 0$），特征 1 被自动淘汰出局！</li>
+              </ul>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec05/p021.png" alt="LASSO 约束菱形随预算变化与椭圆等高线在坐标轴尖角处相切" loading="lazy">
+              <figcaption><strong>图 4：从“约束区域”视角看 LASSO——椭圆一圈圈向外扩张，十有八九率先撞上菱形位于坐标轴上的尖角！</strong> <span class="src">P20</span></figcaption>
+            </figure>
+            <div class="fig-explain">
+              <strong>逐图精讲（图 4）：</strong>通过拉格朗日对偶，加惩罚项 $\lambda\|b\|_1$ 等价于给权重设定总预算 $|b_1| + |b_2| \le c$（图中蓝色实心菱形；而 Ridge 的 $\|b\|_2^2 \le c$ 是光滑圆盘）。看从左到右四幅图（预算 $c$ 逐渐放宽，即惩罚 $\lambda$ 逐渐变小）：
+              <ul>
+                <li>我们站在 OLS 红叉 $\times$ 上，让椭圆等高线一圈一圈向外膨胀，<strong>最先碰到蓝色菱形边界的那个白点</strong>就是 LASSO 的最优解！</li>
+                <li>看最左两幅图（老师用红圈标出了切点！）：因为菱形在坐标轴上凸出了四个尖锐的<strong>“棱角”</strong>，向外扩张的椭圆极大概率像碰钉子一样先撞在垂直轴 $b_2$ 的尖角顶点上——而凡是落在 $b_2$ 轴上的点，横坐标 $b_1$ 必然<strong>精确等于 $0$</strong>！这就是老师红圈强调的<strong><code>(特征选择)</code></strong>！</li>
+                <li>再看最右两幅图：只有当预算 $c$ 放得非常宽（惩罚很弱）时，切点才离开尖角滑到斜边上（此时两个系数才同时非零）。相比之下，Ridge 的光滑圆球处处圆润没有尖角，椭圆碰在圆周上几乎不可能正好落在坐标轴上，所以 Ridge 很难产出精确的 $0$！</li>
+              </ul>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec05/p022.png" alt="12 只股票解释标普 500：Ridge 与 LASSO 系数随惩罚参数变化路径对比" loading="lazy">
+              <figcaption><strong>图 5：课堂真实案例（12 只股票预测标普 500 涨跌）——Ridge 齐刷刷平缓压缩 vs LASSO 逐个“咔嚓”归零</strong> <span class="src">P21</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂批注逐项精讲（图 5：看懂正则化路径图！）</div>
+              <p>这里用 TSLA、JPM、MCD、WMT 等 12 只美股的日收益率去线性回归解释标普 500 指数涨跌。横轴是正则惩罚强度 $\alpha$（看老师手写的大红字 <strong><code>α → penalty</code></strong>，越往右罚款越重！），纵轴是这 12 只股票各自学到的权重系数：</p>
+              <ol>
+                <li><strong>看左图（岭回归 Ridge，红圈标出横轴 $10^0, 10^1, 10^2$ 与曲线束）</strong>：最左边几乎无惩罚时是普通 OLS 解；随着 $\alpha$ 往右变大，12 条彩线像拧麻花一样<strong>抱团平滑衰减</strong>，哪怕到了 $10^0$、$10^1$ 大家依然全部挤在略大于 0 的地方“谁也不肯先死”，一个特征都没删掉！</li>
+                <li><strong>看右图（套索回归 LASSO，红圈标出 <code>套索回归</code> 与 $10^{-4}, 10^{-3}$）</strong>：精彩的一幕发生了！横轴才刚过 $10^{-6}$、$10^{-5}$，次要股票的系数就被一条接一条<strong>干脆利落地按死在水平 0 线上</strong>！到了 $10^{-4}$ 附近，12 只股票里只剩最核心的 1–2 只权重非零，其余全部清零——LASSO 自动帮我们完成了“哪些成分股最能代表大盘”的特征筛选！</li>
+              </ol>
+            </div>
+
+            <!-- ==================== PART 3 ==================== -->
+            <div class="part-label">PART 3 · 尖点不可微怎么办？次梯度与近端梯度下降（PROXIMAL-GD）</div>
+            <h2>5.3 次微分 $\partial|x|$、Proximal-GD 等价证明与软阈值完整推导 <span class="src">P22–38</span></h2>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：LASSO 这么好，可 $|w_j|$ 在 $0$ 处是个尖角求不了导，GD 卡壳了怎么办？</div>
+              <p>观察 LASSO 的目标函数，它其实可以拆成“一好一坏”两半相加：</p>
+              $$\min_w \; F(w) = \underbrace{\frac{1}{2}\|Xw - y\|_2^2}_{f(w)\text{：超级乖的光滑凸函数}} + \underbrace{\lambda\|w\|_1}_{h(w)\text{：凸但不光滑，但长相极简单！}}.$$
+              <p>面对 $h(x) = |x|$ 在 $x=0$ 处那个扎手的 V 字尖点，数学家首先推广了导数概念，发明了<strong>次梯度（Subgradient）</strong>：既然光滑曲线在一点只有唯一切线，那尖点处能塞下<strong>一整把扇子那么多的支撑直线</strong>，只要这根直线穿过尖点且整根线都垫在 V 字图像下方，它的斜率就叫一个次梯度！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec05/p025.png" alt="绝对值函数 f(x)=|x| 在尖点处的次梯度集合几何示意图" loading="lazy">
+              <figcaption><strong>图 6：课堂批注——$f(x) = |x|$ 在尖点 $x = 0$ 处可以垫入无数条斜率介于 $[-1, 1]$ 的支撑直线</strong> <span class="src">P24</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂批注逐项精讲（图 6：彻底搞懂次微分 $\partial|x|$）</div>
+              <ol>
+                <li><strong>看左图蓝色的 V 字曲线 $f(x) = |x|$</strong>：
+                  <ul>
+                    <li>在左侧红点（$x &lt; 0$），曲线本身是斜率为 $-1$ 的直线，唯一切线斜率是 $\{-1\}$；</li>
+                    <li>在右侧红点（$x &gt; 0$），曲线本身是斜率为 $+1$ 的直线，唯一切线斜率是 $\{+1\}$；</li>
+                    <li><strong>核心在尖点 $x = 0$！</strong>看老师手画的两条交叉红线：只要直线穿过原点 $(0,0)$ 且斜率 $g$ 满足 $-1 \le g \le +1$，整条直线就会稳稳压在蓝 V 字的下方（即满足凸次梯度定义 $|y| \ge |0| + g(y - 0) \iff |y| \ge gy$ 对一切 $y$ 成立）！一旦斜率超过 $1$ 或低于 $-1$，直线就会戳破 V 字飞到上方去。</li>
+                  </ul>
+                </li>
+                <li><strong>看右图与底部公式（黄色高亮 <code>[-1, 1]</code> + 红圈 <code>if x = 0</code>）</strong>：把所有合法斜率打包成集合，就得到必须烂熟于心的<strong>绝对值次微分</strong>：
+                  $$\partial |x| = \begin{cases}\{-1\}, &amp; x &lt; 0,\\ [-1, 1], &amp; x = 0,\\ \{+1\}, &amp; x &gt; 0.\end{cases}$$</li>
+              </ol>
+            </div>
+
+            <div class="intuition">
+              <div class="intuition-h">💡 零基础直觉：为什么不直接拿次梯度硬跑，而要发明 Proximal-GD？</div>
+              <p>如果你直接把次梯度塞进梯度下降（称为<strong>次梯度法 Subgradient Method</strong>），在尖点附近方向会剧烈抖动，甚至连“单调下降”都保证不了，收敛慢得像乌龟（只有 $O(1/\sqrt{K})$，想要精度 $10^{-3}$ 得跑 100 万步！）。</p>
+              <p><strong>近端梯度下降（Proximal-GD，求解 LASSO 时也叫 ISTA）的绝妙脑洞</strong>：既然 $f(w)$ 是光滑的、只有 $h(w)$ 带尖点，那我们就<strong>只把光滑的 $f(w)$ 用二次抛物线近似掉，而把简单但带尖点的 $h(w)$ 原封不动保留下来直接精确求解</strong>！这样既避开了对尖点硬求导，又瞬间把收敛速度拉回和光滑 GD 一样快的 <strong>$O(1/K)$</strong>！下面请紧跟张老师的 <strong>4 页连续满屏板书（图 7–10）</strong>，一步不落走完全部推导！</p>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec05/p034.png" alt="将普通梯度下降改写为最小化局部二次近似并引出 Proximal-GD 板书" loading="lazy">
+              <figcaption><strong>图 7：课堂板书（推导 1/4）——先换个视角看普通 GD，再顺手把 $+h(x)$ 拼回去就诞生了 Proximal-GD！</strong> <span class="src">P30</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 7：GD 原来藏着一个“二次近似”分身！）</div>
+              <ol>
+                <li><strong>先验证中间那个等价符号 $\Longleftrightarrow$（零基础必自己算一遍！）</strong>：普通 GD 写的是 $x^{t+1} = x^t - \eta_t \nabla f(x^t)$（右上角红笔提醒光滑时常取 $\eta_t = \frac{1}{L}$）。现在把右下方那个大括号里的函数对 $x$ 求导令它等于 0：
+                  $$\nabla_x \Bigl[\underbrace{f(x^t) + \langle\nabla f(x^t), x - x^t\rangle}_{\text{青色：一阶线性近似}} + \underbrace{\frac{1}{2\eta_t}\|x - x^t\|_2^2}_{\text{粉红：近端惩罚项，不让你走太远}}\Bigr] = \nabla f(x^t) + \frac{1}{\eta_t}(x - x^t) = 0.$$
+                  把 $x$ 解出来：正好就是 $x = x^t - \eta_t\nabla f(x^t)$！<strong>原来普通 GD 的每一步，本质上就是在最小化“$f$ 的一阶近似 + 别离 $x^t$ 太远的二次项”！</strong></li>
+                <li><strong>看老师蓝红笔写下的 <code>Prox-GD</code> 核心式（解决 <code>min f + h</code>）</strong>：现在目标变成了 $f(x) + h(x)$，$f$ 依然用同样的青色+粉红二次模型近似，而不可微的 $h(x)$ <strong>原封不动加在末尾</strong>：
+                  $$x^{t+1} = \argmin_x \left\{ f(x^t) + \langle \nabla f(x^t),\, x - x^t\rangle + \frac{1}{2\eta_t}\|x - x^t\|_2^2 + h(x) \right\}.$$</li>
+                <li><strong>看底部黄色高亮 <code>Next: make sure proximal operator is solvable</code></strong>：这个式子看着挺长，怎么把它化简成一个超级好算的算法？马上看图 8 老师的配方神技！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec05/p035.png" alt="Proximal-GD 等价于先走一步梯度下降再套近端算子的配方板书证明" loading="lazy">
+              <figcaption><strong>图 8：课堂板书（推导 2/4）——四行配方证明：图 7 的大式子精确等价于 $x^{t+1} = \prox_{\eta_t h}(x^t - \eta_t\nabla f(x^t))$！</strong> <span class="src">P31</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 8：黄绿双色配方，把 Proximal-GD 拆成“两步走”！）</div>
+              <ol>
+                <li><strong>第一行红笔 + 第二行蓝框（亮出目标公式与 $\prox$ 定义）</strong>：老师从结果倒推回来验证（反着读就是配方）：我们要证 $x^{t+1} = \prox_{\eta_t h}\bigl(x^t - \eta_t\nabla f(x^t)\bigr)$。先复习蓝框里的定义：$\prox_h(x) = \argmin_z \bigl\{\frac{1}{2}\|z - x\|^2 + h(z)\bigr\}$。</li>
+                <li><strong>第三行红笔（把 $h$ 换成 $\eta_t h$、把 $x$ 换成 $x^t - \eta_t\nabla f(x^t)$）</strong>：注意两个负号相减变加号：$z - (x^t - \eta_t\nabla f(x^t)) = (z - x^t) + \eta_t\nabla f(x^t)$！老师用两个蓝圈把它分成两坨（黄色高亮），后面跟着绿色的 $+\eta_t h(z)$：
+                  $$\argmin_z \left\{ \frac{1}{2}\bigl\|\underbrace{(z - x^t)}_{\text{蓝圈 1}} + \underbrace{\eta_t\nabla f(x^t)}_{\text{蓝圈 2}}\bigr\|^2 + \colorbox{#a8f5b8}{$\eta_t h(z)$} \right\}.$$</li>
+                <li><strong>第四行（用完全平方公式 $\|a+b\|^2 = \|a\|^2 + 2\langle a,b\rangle + \|b\|^2$ 暴力展开！）</strong>：
+                  $$= \argmin_z \left\{ \frac{1}{2}\Bigl[\|z - x^t\|^2 + 2\eta_t\langle\nabla f(x^t), z - x^t\rangle + \cancel{\eta_t^2\|\nabla f(x^t)\|^2}\Bigr] + \eta_t h(z) \right\}.$$
+                  看右侧被蓝斜线狠狠划掉的 $\eta_t^2\|\nabla f(x^t)\|^2$——因为它是关于优化变量 $z$ 的<strong>常数</strong>，加减任何常数都不会改变 $\argmin_z$ 的位置！同时看蓝圈 <code>2η_t</code> 指向前面的 <code>1/2</code>，两者一乘正好消掉 $2$！</li>
+                <li><strong>最后一行蓝笔（同除以正常数 $\eta_t$，再免费补上常数 $+f(x^t)$，把变量 $z$ 改名回 $x$）</strong>：目标整体除以正常数 $\eta_t &gt; 0$ 也不改变最小值点位置，于是：
+                  $$= \argmin_x \left\{ \frac{1}{2\eta_t}\|x - x^t\|^2 + \langle\nabla f(x^t), x - x^t\rangle + f(x^t) + h(x) \right\}!$$
+                  与图 7 完全一致！这就证明了 <strong>Proximal-GD 超级优雅的“两步走”结构</strong>：<strong>① 先无视 $h$ 走一步普通梯度下降 $v = x^t - \eta_t\nabla f(x^t)$；② 再把结果送进近端算子 $\prox_{\eta_t h}(v)$ 做一次“拉回/修剪”！</strong></li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec05/p037.png" alt="一维绝对值近端算子即软阈值算子三情况推导课堂板书" loading="lazy">
+              <figcaption><strong>图 9：课堂板书（推导 3/4）——一维情形（1D）：分 $z &gt; 0,\; z &lt; 0,\; z = 0$ 三段严格推出软阈值算子！</strong> <span class="src">P32 上</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 9：必考 <code>1D</code> 软阈值推导，HW1 P6b 原题！）</div>
+              <p>设一维非光滑项为 $h(z) = \alpha |z|$（这里 $\alpha &gt; 0$ 就是前面的阈值 $\eta_t \lambda$），我们要求解 $\prox_h(x) = \argmin_z \bigl\{\frac{1}{2}(z-x)^2 + \alpha |z|\bigr\}$。按最优解 $z$ 的正负零分三种情况讨论：</p>
+              <ol>
+                <li><strong>情况 ① 红笔 + 黄色高亮 <code>z &gt; 0</code></strong>：此时绝对值直接脱掉 $|z| = z$，目标变成光滑二次函数 $\frac{1}{2}(z-x)^2 + \alpha z$。对 $z$ 求导令为 0：
+                  $$z - x + \alpha = 0 \implies \boxed{z = x - \alpha}.$$
+                  别忘了前提要求 $z &gt; 0$（红框允许端点 $z = x - \alpha \ge 0$），这正好对应条件 <strong>$x \ge \alpha$</strong>！</li>
+                <li><strong>情况 ② 蓝笔 <code>z &lt; 0</code></strong>：此时绝对值脱掉变负号 $|z| = -z$，目标变成 $\frac{1}{2}(z-x)^2 - \alpha z$。求导令为 0：
+                  $$z - x - \alpha = 0 \implies z = x + \alpha.$$
+                  结合前提 $z \le 0$，这正好对应条件 <strong>$x \le -\alpha$</strong>！</li>
+                <li><strong>情况 ③ 蓝圈 <code>z = 0</code>（尖点处必须用次梯度最优条件 $0 \in \partial F(z)$！）</strong>：原目标在 $z=0$ 处的次微分为 $(z - x) + \alpha \partial|z|$，最优条件要求 $0 \in (z - x) + \alpha \partial|z|$，即 $x - z \in \alpha \partial|z|$。因为 $\partial|0| = [-1, 1]$ 关于原点对称（正负号取反集合不变！所以老师板书直接写 $z - x \in \alpha\partial|z| = [-\alpha, \alpha]$ 完全等价！），把 $z = 0$ 代入得：
+                  $$0 - x \in [-\alpha, \alpha] \;\Longleftrightarrow\; 0 = z \in [x - \alpha,\, x + \alpha] \;\Longleftrightarrow\; \mathbf{|x| \le \alpha}!$$</li>
+                <li><strong>合并三段（看右上角公式框 + 蓝圈 <code>0</code>）</strong>：这就是鼎鼎大名的<strong>软阈值算子（Soft-Thresholding / Shrinkage）</strong>：
+                  $$\mathcal{S}_\alpha(x) = \begin{cases}x - \alpha, &amp; x &gt; \alpha,\\ \mathbf{0}, &amp; |x| \le \alpha,\\ x + \alpha, &amp; x &lt; -\alpha\end{cases} = \sign(x)\max(|x| - \alpha,\, 0).$$
+                  <strong>绝妙直觉</strong>：它就像一把带“死区”的剪刀——凡是落在区间 $[-\alpha, +\alpha]$ 里的微弱信号，直接<strong>一刀清零</strong>！超过门槛的信号，也往 0 的方向削掉一块 $\alpha$！这就是 LASSO 用 Proximal-GD 迭代时能直接吐出大量精确 0 的数学根源！</li>
+              </ol>
+            </div>
+
+            <figure class="fig">
+              <img src="../assets/figs/lec05/p038.png" alt="高维 L1 范数近端算子按坐标完全分离证明课堂板书" loading="lazy">
+              <figcaption><strong>图 10：课堂板书（推导 4/4）——高维情形（<code>high-dim</code>）：为什么 $d$ 维向量可以拆成 $d$ 个互不干扰的 1D 软阈值？</strong> <span class="src">P32 下</span></figcaption>
+            </figure>
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 10：粉红配对——坐标可分离性的优雅证明！）</div>
+              <ol>
+                <li><strong>第一行红笔 + 黄绿高亮</strong>：现在 $x = (x_1,\dots,x_d)^\top,\; z = (z_1,\dots,z_d)^\top$（见右下角红笔）都是 $d$ 维高维向量，我们要求 $\prox_h(x) = \argmin_z \bigl\{\colorbox{#fff3a8}{$\frac{1}{2}\|z - x\|_2^2$} + \colorbox{#a8f5b8}{$\alpha\|z\|_1$}\bigr\}$。</li>
+                <li><strong>第二行展开 + 老师画的粉红圆圈与粉红斜杠！</strong>：把黄色的平方距离按坐标展开成 $\frac{1}{2}[(z_1-x_1)^2 + (z_2-x_2)^2 + \dots + (z_d-x_d)^2]$，把绿色的 $\ell_1$ 范数展开成 $\alpha[|z_1| + |z_2| + \dots + |z_d|]$。看老师的粉红标注：
+                  <ul>
+                    <li>粉红圆圈把第 1 个坐标的 $(z_1 - x_1)^2$ 和 $|z_1|$ 配成一对；</li>
+                    <li>粉红斜杠把第 2 个坐标的 $(z_2 - x_2)^2$ 和 $|z_2|$ 配成一对……</li>
+                  </ul>
+                  不同坐标 $z_i$ 和 $z_j$ 之间<strong>完全没有任何交叉乘积项</strong>！</li>
+                <li><strong>第三行与底部蓝框结论</strong>：把求和号收拢写成 $\argmin_z \sum_{i=1}^d \bigl[\frac{1}{2}(z_i - x_i)^2 + \alpha|z_i|\bigr]$。要让 $d$ 个互不相干的非负项之和最小，只需<strong>让每一项各自独立取最小</strong>！因此高维 $\ell_1$ 近端算子的第 $i$ 个分量就是对第 $i$ 个坐标单独做一次图 9 的 1D 软阈值：
+                  $$\bigl[\prox_h(x)\bigr]_i = \prox_{\alpha|z_i|}(x_i) = \mathcal{S}_\alpha(x_i)!$$
+                  单步计算量仅仅 $O(d)$，快到飞起！</li>
+              </ol>
+            </div>
+
+            <div class="box prin">
+              <div class="box-h"><span class="tag">非光滑优化总结</span><span>解 LASSO 的三代算法速度阶梯</span><span class="src">P25–40, HW1 P6</span></div>
+              <ul>
+                <li><strong>次梯度法（Subgradient Method）</strong>：硬拿次梯度走步长，步长必须衰减，收敛慢如蜗牛 —— <strong>$O(1/\sqrt{K})$</strong>。</li>
+                <li><strong>近端梯度下降（Proximal-GD / ISTA）</strong>：一步普通 GD + 一步逐坐标软阈值 $w_{k+1} = \mathcal{S}_{\eta\lambda}\bigl(w_k - \eta X^\top(Xw_k - y)\bigr)$（其中 $\eta = 1/L = 1/\lambda_{\max}(X^\top X)$），收敛速度暴涨至 —— <strong>$O(1/K)$</strong>！</li>
+                <li><strong>加速近端梯度（FISTA）</strong> <span class="supp-badge">Supplementary · 期末不考</span>：在 Proximal-GD 里加上 Nesterov 动量外推，达到理论最优 —— <strong>$O(1/K^2)$</strong>！（对应原课件 P40 <code>Accelerated Proximal GD (Supplementary)</code>，仅作了解，期末不考。）</li>
+              </ul>
+            </div>
+
+            <div class="supp-block" data-title="Accelerated Proximal GD（FISTA 加速近端梯度）" data-src="原课件 P40 (Supplementary)">
+              <p><strong>为什么 FISTA 能把 LASSO 求解从 $O(1/K)$ 提速到 $O(1/K^2)$？</strong>普通 Proximal-GD（在 LASSO 语境下称 <strong>ISTA</strong>，Iterative Soft-Thresholding Algorithm）每步都在当前点 $w_k$ 算梯度再做软阈值；<strong>FISTA（Fast ISTA）</strong>借鉴 Nesterov 加速思想，先沿着上一步的动量外推点 $y_k = w_k + \frac{t_k - 1}{t_{k+1}}(w_k - w_{k-1})$ 算梯度再做软阈值，几乎不增加单步计算量，却把迭代次数从 $O(1/\epsilon)$ 降到 $O(1/\sqrt{\epsilon})$。本节在原课件明确标注 <code>(Supplementary)</code>，期末考前只需记住名称印象即可，不会考察推导。</p>
+            </div>
+
+            <div class="widget" data-widget="reg-lab">
+              <div class="widget-h"><span class="badge">交互演示</span><span>Ridge ($\ell_2$) vs LASSO ($\ell_1$) 收缩与软阈值实验台</span></div>
+              <div class="widget-b">
+                <p class="widget-note">亲手拖动正则强度 $\lambda$ 与无正则解 $z$：左侧对比 Ridge 的平滑等比压缩直线 $z/(1+\lambda)$ 与 LASSO 带零死区 $[-\lambda, \lambda]$ 的软阈值折线 $\mathcal{S}_\lambda(z)$；右侧实时观察 2D $\ell_1$ 菱形尖角切点如何把坐标拍成精确的 0！</p>
+                <div class="ctrl">
+                  <label>正则强度 $\lambda$: <strong id="regLamVal">1.00</strong> <input id="regLam" type="range" min="0" max="2.5" step="0.05" value="1.0"></label>
+                  <label>测试点 $z$: <strong id="regZVal">1.60</strong> <input id="regZ" type="range" min="-3" max="3" step="0.1" value="1.6"></label>
+                </div>
+                <canvas id="regCanvas" width="660" height="270"></canvas>
+                <div class="stats" id="regStats"></div>
+              </div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">课堂 Quiz 易错题：针对 Ridge 目标 $\min_w \frac{1}{2}\|Y - X^\top w\|_2^2 + \alpha\|w\|_2^2$（睁大眼睛看惩罚项前面有没有 $1/2$！），其闭式解是 $(XX^\top + \alpha I)^{-1}XY$ 还是 $(XX^\top + 2\alpha I)^{-1}XY$？<span class="src">P36</span></div>
+              <div class="a"><div class="a-body">
+                <p><strong>选 B：$(XX^\top + 2\alpha I)^{-1}XY$！</strong></p>
+                <p><strong>一步不跳验证</strong>：对第一项求梯度得 $\nabla_w\bigl(\frac{1}{2}\|Y - X^\top w\|_2^2\bigr) = X(X^\top w - Y)$；对第二项 $\alpha\|w\|_2^2 = \alpha w^\top w$ 求梯度，因为前面<strong>没有 $\frac{1}{2}$</strong>，求导会掉下来一个系数 $2$，变成 $+2\alpha w$！令总梯度等于 0：$XX^\top w - XY + 2\alpha w = 0 \implies (XX^\top + 2\alpha I)w = XY \implies w^* = (XX^\top + 2\alpha I)^{-1}XY$。考场上务必先盯紧目标函数里的 $\frac{1}{2}$！</p>
+              </div></div>
+            </div>
+
+            <div class="qa hidden">
+              <div class="q">HW1 Problem 6d：若两个已标准化的输入特征高度相关（$x_1 \approx x_2$），比较 Ridge 与 LASSO 对这两个特征系数的典型处理差异。<span class="src">HW1 P6d</span></div>
+              <div class="a"><div class="a-body">
+                <p>因为 $x_1 \approx x_2$，模型预测 $w_1 x_1 + w_2 x_2 \approx (w_1 + w_2)x_1$，也就是说只要保持 $w_1 + w_2 = c$（常数），两个特征的拟合误差几乎一样，胜负全看正则惩罚谁更小：</p>
+                <ul>
+                  <li><strong>Ridge（惩罚 $w_1^2 + w_2^2$）</strong>：在 $w_1 + w_2 = c$ 约束下，由均值不等式 $w_1^2 + w_2^2 \ge \frac{(w_1+w_2)^2}{2} = \frac{c^2}{2}$，当且仅当 <strong>$w_1 = w_2 = c/2$</strong> 时惩罚严格最小！所以 Ridge 会把权重<strong>均匀平摊</strong>给相关特征（称为“分组效应”，数值极稳）；</li>
+                  <li><strong>LASSO（惩罚 $|w_1| + |w_2|$）</strong>：当 $w_1, w_2 \ge 0$ 时，只要满足 $w_1 + w_2 = c$，惩罚值 $|w_1| + |w_2| = c$ 全都一模一样！在轻微的数据噪声扰动下，LASSO 往往会<strong>任意挑中其中一个特征吃下全部权重 $c$，把另一个特征直接压成 $0$</strong>。</li>
+                </ul>
+              </div></div>
+            </div>
+
+            <h2>★ 本讲速记</h2>
+            <div class="recap">
+              <div class="card">
+                <h4>回归评估与正则化对照</h4>
+                <p>$R^2 = 1 - \text{SSE}/\text{SST} = \cos^2\theta$（测试集极差时可为负）；<br><strong>Ridge ($\ell_2$)</strong>：光滑强凸有闭式解 $(X^\top X+\lambda I)^{-1}X^\top y$，等比收缩，平摊相关特征；<br><strong>LASSO ($\ell_1$)</strong>：菱形尖角产出稀疏零解做特征选择，高度相关特征常选一弃一。</p>
+              </div>
+              <div class="card">
+                <h4>近端梯度与软阈值铁律</h4>
+                <p>$\partial |0| = [-1, 1]$；Proximal-GD = <strong>先走一步 GD，再逐坐标套软阈值</strong> $\mathcal{S}_{\eta\lambda}(v) = \sign(v)\max(|v|-\eta\lambda, 0)$；<br>收敛阶梯：次梯度法 $O(1/\sqrt{K})$ → Proximal-GD/ISTA $O(1/K)$ → FISTA $O(1/K^2)$。</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
