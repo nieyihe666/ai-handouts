@@ -225,13 +225,13 @@
               <p>请紧盯老师在图 12 中极其精心的<strong>四种颜色高亮（天蓝、淡黄、草绿、粉红）</strong>与右侧红框：</p>
               <ol>
                 <li><strong>先看右侧红框（前向传播三步，把结果全存下来！）</strong>：
-                  $$z = w' \cdot x, \qquad \colorbox{#d7f5dc}{$v = \phi(z)$}, \qquad \colorbox{#fff4bd}{$f = w \cdot v$}.$$
+                  $$z = w' \cdot x, \qquad \hlgreen{v = \phi(z)}, \qquad \hlyellow{f = w \cdot v}.$$
                   损失函数取平方误差 $L = (y - f)^2 = (f - y)^2$。我们的目标是求 $\frac{\partial L}{\partial w}$ 和 $\frac{\partial L}{\partial w'}$。</li>
                 <li><strong>第一行蓝笔：先求靠后的权重 $w$ 的梯度</strong>：
-                  $$\frac{\partial L}{\partial w} = \underbrace{\frac{\partial L}{\partial f}}_{\text{天蓝：} 2(f-y)} \cdot \frac{\partial f}{\partial w} = \colorbox{#ccf2ff}{$2(f-y)$} \cdot v.$$
+                  $$\frac{\partial L}{\partial w} = \underbrace{\frac{\partial L}{\partial f}}_{\text{天蓝：} 2(f-y)} \cdot \frac{\partial f}{\partial w} = \hlblue{2(f-y)} \cdot v.$$
                   注意：这里既算出了天蓝色的上游误差 $\frac{\partial L}{\partial f} = 2(f-y)$，又直接用到了前向存好的 $v$！</li>
                 <li><strong>第二行红笔：再往前推一层，求靠前的权重 $w'$ 的梯度</strong>：沿着反向路径 $L \leftarrow f \leftarrow v \leftarrow z \leftarrow w'$ 连乘四段导数：
-                  $$\frac{\partial L}{\partial w'} = \underbrace{\frac{\partial L}{\partial f}}_{\text{天蓝}} \cdot \underbrace{\frac{\partial f}{\partial v}}_{\text{淡黄}} \cdot \underbrace{\frac{\partial v}{\partial z}}_{\text{草绿}} \cdot \underbrace{\frac{\partial z}{\partial w'}}_{\text{粉红}} = \colorbox{#ccf2ff}{$2(f-y)$} \cdot \colorbox{#fff4bd}{$w$} \cdot \colorbox{#d7f5dc}{$v(1-v)$} \cdot \colorbox{#ffd9f2}{$x$}.$$</li>
+                  $$\frac{\partial L}{\partial w'} = \underbrace{\frac{\partial L}{\partial f}}_{\text{天蓝}} \cdot \underbrace{\frac{\partial f}{\partial v}}_{\text{淡黄}} \cdot \underbrace{\frac{\partial v}{\partial z}}_{\text{草绿}} \cdot \underbrace{\frac{\partial z}{\partial w'}}_{\text{粉红}} = \hlblue{2(f-y)} \cdot \hlyellow{w} \cdot \hlgreen{v(1-v)} \cdot \hlpink{x}.$$</li>
                 <li><strong>最画龙点睛的一笔——老师画出的长蓝箭头 <code>existing info.</code></strong>：
                   <ul>
                     <li>天蓝色的 $2(f-y)$：刚才算 $\frac{\partial L}{\partial w}$ 时<strong>已经算过了，直接抄！</strong></li>

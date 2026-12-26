@@ -151,7 +151,7 @@
                   因为 $\nabla\!\left(\frac{\eta}{2}\|x\|_2^2\right) = \eta x$，对这个带惩罚的新目标执行步长为 $\alpha$ 的 GD/SGD，得到：
                   $$x_{t+1} = x_t - \alpha\bigl(\nabla f(x_t) + \eta x_t\bigr) = (1 - \alpha\eta)x_t - \alpha \nabla f(x_t).$$</li>
                 <li><strong>看最底部红笔对照系数</strong>：把上式和 Weight Decay 的 $(1-\beta)x_t - \alpha \nabla f(x_t)$ 逐项对比，立得：
-                  $$\alpha\eta = \beta \;\Longleftrightarrow\; \mathbf{\eta = \frac{\beta}{\alpha}} \quad \text{（在期末大题 #2 中符号为 } \lambda = \frac{\beta}{\alpha}\text{）}!$$
+                  $$\alpha\eta = \beta \;\Longleftrightarrow\; \mathbf{\eta = \frac{\beta}{\alpha}} \quad \text{（在期末大题 \#2 中符号为 } \lambda = \frac{\beta}{\alpha}\text{）}!$$
                   <span class="hl">考场提醒</span>：期末大题 #2 还问了 $G(w) = \frac{1}{N}\sum_{i=1}^N G_i(w)$ 中的单样本损失 $G_i(w)$ 是什么——把 $\frac{\lambda}{2}\|w\|_2^2$ 加到每个 $L_i(w)$ 里即可：$G_i(w) = L_i(w) + \frac{\beta}{2\alpha}\|w\|_2^2$！</li>
               </ol>
             </div>

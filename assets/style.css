@@ -1529,6 +1529,9 @@ html.dark .btn.supp-mode-btn.active {
   background: #8773c4;
   color: #16141a;
 }
+html.dark mjx-container g[data-mml-node="mpadded"] > rect {
+  fill-opacity: 0.28;
+}
 
 /* ==========================================================================
    Print Styles (A4 Cheatsheet Friendly)

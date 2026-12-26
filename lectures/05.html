@@ -235,7 +235,7 @@
               <ol>
                 <li><strong>第一行红笔 + 第二行蓝框（亮出目标公式与 $\prox$ 定义）</strong>：老师从结果倒推回来验证（反着读就是配方）：我们要证 $x^{t+1} = \prox_{\eta_t h}\bigl(x^t - \eta_t\nabla f(x^t)\bigr)$。先复习蓝框里的定义：$\prox_h(x) = \argmin_z \bigl\{\frac{1}{2}\|z - x\|^2 + h(z)\bigr\}$。</li>
                 <li><strong>第三行红笔（把 $h$ 换成 $\eta_t h$、把 $x$ 换成 $x^t - \eta_t\nabla f(x^t)$）</strong>：注意两个负号相减变加号：$z - (x^t - \eta_t\nabla f(x^t)) = (z - x^t) + \eta_t\nabla f(x^t)$！老师用两个蓝圈把它分成两坨（黄色高亮），后面跟着绿色的 $+\eta_t h(z)$：
-                  $$\argmin_z \left\{ \frac{1}{2}\bigl\|\underbrace{(z - x^t)}_{\text{蓝圈 1}} + \underbrace{\eta_t\nabla f(x^t)}_{\text{蓝圈 2}}\bigr\|^2 + \colorbox{#a8f5b8}{$\eta_t h(z)$} \right\}.$$</li>
+                  $$\argmin_z \left\{ \frac{1}{2}\bigl\|\underbrace{(z - x^t)}_{\text{蓝圈 1}} + \underbrace{\eta_t\nabla f(x^t)}_{\text{蓝圈 2}}\bigr\|^2 + \hlgreen{\eta_t h(z)} \right\}.$$</li>
                 <li><strong>第四行（用完全平方公式 $\|a+b\|^2 = \|a\|^2 + 2\langle a,b\rangle + \|b\|^2$ 暴力展开！）</strong>：
                   $$= \argmin_z \left\{ \frac{1}{2}\Bigl[\|z - x^t\|^2 + 2\eta_t\langle\nabla f(x^t), z - x^t\rangle + \cancel{\eta_t^2\|\nabla f(x^t)\|^2}\Bigr] + \eta_t h(z) \right\}.$$
                   看右侧被蓝斜线狠狠划掉的 $\eta_t^2\|\nabla f(x^t)\|^2$——因为它是关于优化变量 $z$ 的<strong>常数</strong>，加减任何常数都不会改变 $\argmin_z$ 的位置！同时看蓝圈 <code>2η_t</code> 指向前面的 <code>1/2</code>，两者一乘正好消掉 $2$！</li>
@@ -274,7 +274,7 @@
             <div class="board-decode">
               <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 10：粉红配对——坐标可分离性的优雅证明！）</div>
               <ol>
-                <li><strong>第一行红笔 + 黄绿高亮</strong>：现在 $x = (x_1,\dots,x_d)^\top,\; z = (z_1,\dots,z_d)^\top$（见右下角红笔）都是 $d$ 维高维向量，我们要求 $\prox_h(x) = \argmin_z \bigl\{\colorbox{#fff3a8}{$\frac{1}{2}\|z - x\|_2^2$} + \colorbox{#a8f5b8}{$\alpha\|z\|_1$}\bigr\}$。</li>
+                <li><strong>第一行红笔 + 黄绿高亮</strong>：现在 $x = (x_1,\dots,x_d)^\top,\; z = (z_1,\dots,z_d)^\top$（见右下角红笔）都是 $d$ 维高维向量，我们要求 $\prox_h(x) = \argmin_z \bigl\{\hlyellow{\frac{1}{2}\|z - x\|_2^2} + \hlgreen{\alpha\|z\|_1}\bigr\}$。</li>
                 <li><strong>第二行展开 + 老师画的粉红圆圈与粉红斜杠！</strong>：把黄色的平方距离按坐标展开成 $\frac{1}{2}[(z_1-x_1)^2 + (z_2-x_2)^2 + \dots + (z_d-x_d)^2]$，把绿色的 $\ell_1$ 范数展开成 $\alpha[|z_1| + |z_2| + \dots + |z_d|]$。看老师的粉红标注：
                   <ul>
                     <li>粉红圆圈把第 1 个坐标的 $(z_1 - x_1)^2$ 和 $|z_1|$ 配成一对；</li>

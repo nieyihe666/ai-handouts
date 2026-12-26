@@ -1,5 +1,9 @@
 window.MathJax = {
+  loader: {
+    load: ["[tex]/bbox", "[tex]/cancel"]
+  },
   tex: {
+    packages: { "[+]": ["bbox", "cancel"] },
     inlineMath: [["$", "$"], ["\\(", "\\)"]],
     displayMath: [["$$", "$$"], ["\\[", "\\]"]],
     processEscapes: true,
@@ -17,7 +21,11 @@ window.MathJax = {
       softmax: "\\operatorname{softmax}",
       Ent: "\\operatorname{Ent}",
       Gini: "\\operatorname{Gini}",
-      Gain: "\\operatorname{Gain}"
+      Gain: "\\operatorname{Gain}",
+      hlpink: ["\\bbox[3px, pink]{#1}", 1],
+      hlgreen: ["\\bbox[3px, palegreen]{#1}", 1],
+      hlyellow: ["\\bbox[3px, palegoldenrod]{#1}", 1],
+      hlblue: ["\\bbox[3px, paleturquoise]{#1}", 1]
     }
   },
   svg: {

@@ -249,11 +249,11 @@
                 <li><strong>上半部分（蓝笔 <code>L-s def.</code> 推单调下降）</strong>：取固定步长 $\eta = \frac{1}{L}$，即 $x_{k+1} - x_k = -\frac{1}{L}\nabla f(x_k)$（右侧蓝框）。代入下降引理得到：
                   $$f(x_{k+1}) \le f(x_k) - \frac{1}{2L}\|\nabla f(x_k)\|^2.$$
                   这立刻给出两条宝贵武器：① 蓝色方框 <code>单调 ↓ {f(x_k)}</code>——函数值一步比一步低；② 把上式两边同乘 $\frac{2}{L}$ 移项，得到右侧黑框（以及底部<strong>粉红高亮</strong>）：
-                  $$\colorbox{#ffb8ec}{$\frac{1}{L^2}\|\nabla f(x_k)\|^2 \le \frac{2}{L}\bigl(f(x_k) - f(x_{k+1})\bigr)$}.$$</li>
+                  $$\hlpink{\frac{1}{L^2}\|\nabla f(x_k)\|^2 \le \frac{2}{L}\bigl(f(x_k) - f(x_{k+1})\bigr)}.$$</li>
                 <li><strong>下半部分第一行红笔（<code>Convexity</code> 凸性不等式）</strong>：由凸性切线在函数下方，$f(x^*) \ge f(x_k) + \langle\nabla f(x_k), x^* - x_k\rangle$。移项即得<strong>草绿高亮</strong>：
-                  $$\colorbox{#a8f5b8}{$\langle\nabla f(x_k),\, x^* - x_k\rangle \le f(x^*) - f(x_k)$}.$$</li>
+                  $$\hlgreen{\langle\nabla f(x_k),\, x^* - x_k\rangle \le f(x^*) - f(x_k)}.$$</li>
                 <li><strong>下半部分黑笔（展开下一步到最优点的距离平方 $\|x_{k+1} - x^*\|^2$）</strong>：把 $x_{k+1} = x_k - \frac{1}{L}\nabla f(x_k)$ 代入，用完全平方公式 $\|a - b\|^2 = \|a\|^2 - 2\langle a, b\rangle + \|b\|^2$ 展开（注意老师把 $-2\langle x_k - x^*, \frac{1}{L}\nabla f\rangle$ 翻成 $+ \frac{2}{L}\langle \nabla f(x_k), x^* - x_k\rangle$，所以把原本写的 $x_k - x^*$ 划掉改成了 $x^* - x_k$）：
-                  $$\|x_{k+1} - x^*\|^2 = \|x_k - x^*\|^2 + \frac{2}{L}\colorbox{#a8f5b8}{$\langle \nabla f(x_k),\, x^* - x_k\rangle$} + \colorbox{#ffb8ec}{$\frac{1}{L^2}\|\nabla f(x_k)\|^2$}.$$</li>
+                  $$\|x_{k+1} - x^*\|^2 = \|x_k - x^*\|^2 + \frac{2}{L}\hlgreen{\langle \nabla f(x_k),\, x^* - x_k\rangle} + \hlpink{\frac{1}{L^2}\|\nabla f(x_k)\|^2}.$$</li>
                 <li><strong>最后一行红笔（绿色代入绿色、粉红代入粉红，神来之笔出现！）</strong>：
                   $$\|x_{k+1} - x^*\|^2 \le \|x_k - x^*\|^2 + \frac{2}{L}\bigl(f(x^*) - \cancel{f(x_k)}\bigr) + \frac{2}{L}\bigl(\cancel{f(x_k)} - f(x_{k+1})\bigr).$$
                   看老师用两条畅快的蓝斜线划掉了 $-f(x_k)$ 和 $+f(x_k)$！合起来只剩下干干净净的 $\frac{2}{L}\bigl(f(x^*) - f(x_{k+1})\bigr)$！</li>
@@ -311,11 +311,11 @@
               <div class="board-decode-title">🖊 课堂手写板书逐行精讲（图 11：绿黄双色代入 + 步长 $\alpha = 1/L$ 精准消项！）</div>
               <ol>
                 <li><strong>第 1–2 行红笔（老套路展开距离平方）</strong>：先留着一般步长 $\alpha$ 不急着代入，展开 $\|x_{k+1} - x^*\|^2 = \|x_k - \alpha\nabla f(x_k) - x^*\|^2$：
-                  $$\|x_{k+1} - x^*\|^2 = \|x_k - x^*\|^2 - 2\alpha\colorbox{#fff3a8}{$\langle \nabla f(x_k),\, x_k - x^*\rangle$} + \alpha^2\colorbox{#a8f5b8}{$\|\nabla f(x_k)\|^2$}.$$</li>
+                  $$\|x_{k+1} - x^*\|^2 = \|x_k - x^*\|^2 - 2\alpha\hlyellow{\langle \nabla f(x_k),\, x_k - x^*\rangle} + \alpha^2\hlgreen{\|\nabla f(x_k)\|^2}.$$</li>
                 <li><strong>中间蓝框（亮出 <code>L-S</code> 绿色武器与 <code>μ-SC</code> 黄色武器）</strong>：
                   <ul>
                     <li><strong><code>L-S</code>（绿色）</strong>：由下降引理及 $f(x_{k+1}) \ge f(x^*)$（因为 $x^*$ 是全局最小值！），有：
-                      $$\frac{1}{2L}\|\nabla f(x_k)\|^2 \le f(x_k) - f(x_{k+1}) \le f(x_k) - f(x^*) \implies \colorbox{#a8f5b8}{$\|\nabla f(x_k)\|^2 \le 2L\bigl[f(x_k) - f(x^*)\bigr]$}.$$</li>
+                      $$\frac{1}{2L}\|\nabla f(x_k)\|^2 \le f(x_k) - f(x_{k+1}) \le f(x_k) - f(x^*) \implies \hlgreen{\|\nabla f(x_k)\|^2 \le 2L\bigl[f(x_k) - f(x^*)\bigr]}.$$</li>
                     <li><strong><code>μ-SC</code>（黄色）</strong>：由 $\mu$-强凸的二次下界定义：
                       $$f(x^*) \ge f(x_k) + \langle\nabla f(x_k), x^* - x_k\rangle + \frac{\mu}{2}\|x^* - x_k\|^2.$$
                       移项即得 $-\langle \nabla f(x_k), x_k - x^*\rangle = \langle \nabla f(x_k), x^* - x_k\rangle \le f(x^*) - f(x_k) - \frac{\mu}{2}\|x^* - x_k\|^2$！</li>
