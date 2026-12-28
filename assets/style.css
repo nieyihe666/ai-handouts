@@ -1532,6 +1532,28 @@ html.dark .btn.supp-mode-btn.active {
 html.dark mjx-container g[data-mml-node="mpadded"] > rect {
   fill-opacity: 0.28;
 }
+.qa .mc-opts {
+  list-style: none;
+  margin: 10px 0 2px;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+  font-weight: 400;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--ink-2);
+}
+.qa .mc-opts.inline {
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 8px 16px;
+}
+.qa .mc-opts li {
+  margin: 0;
+}
+.qa .mc-opts strong {
+  color: var(--ink);
+  margin-right: 4px;
+}
 
 /* ==========================================================================
    Print Styles (A4 Cheatsheet Friendly)
