@@ -95,11 +95,16 @@
             </div>
 
             <figure class="fig">
-              <img src="../assets/figs/lec15/p045.png" alt="Attention Is All You Need 论文原图 Scaled Dot-Product 与 Multi-Head Attention" loading="lazy">
-              <figcaption><strong>图 5：Transformer 论文原图——左：Scaled Dot-Product Attention；右：Multi-Head Attention 多头并行拼接</strong> <span class="src">Lec15 P45</span></figcaption>
+              <img src="../assets/figs/lec15/p045.png" alt="Lec15 P45 Scaled Dot Product 课堂批注：为什么要除以根号 d 或根号 d/h" loading="lazy">
+              <figcaption><strong>图 5：课堂批注——Scaled Dot Product：为什么维度 $d$ 变大时点积会爆炸，以及必须除以 $\sqrt{d}$（多头时 $\sqrt{d/h}$）的原因</strong> <span class="src">Lec15 P45</span></figcaption>
             </figure>
-            <div class="fig-explain">
-              <strong>逐图精讲（图 5）：</strong>紧盯左图（Scaled Dot-Product Attention）中的 <code>Scale</code>（除以 $\sqrt{d_k}$）和 <code>Mask (opt.)</code>（因果掩码）这两个必考模块，再看右图（Multi-Head Attention）：它不是只算一套注意力，而是把 $d$ 维向量切成 $h$ 份（每份维度 $d_k = d/h$），开 $h$ 个独立的“注意力头”各自并行计算，最后把 $h$ 个结果横向拼接（Concat）恢复成 $d$ 维，再乘一个输出投影矩阵 $W_O \in \R^{d\times d}$ 融合信息！
+            <div class="board-decode">
+              <div class="board-decode-title">🖊 课堂红笔批注精讲（图 5：看懂为什么要除以 $\sqrt{d}$ 与老师划掉 <code>/h</code> 的原因）</div>
+              <ol>
+                <li><strong>看第 2 条红线下划线（<code>dimensionality d becomes large, dot products between vectors tend to become large</code>）</strong>：当词向量维度 $d$ 很大时，两个随机向量的点积 $q^\top k = \sum_{i=1}^d q_i k_i$ 是 $d$ 个数相加，方差会放大到 $d$ 倍、数值容易变得极大或极小；一旦把极大的打分塞进 $\softmax$，输出概率会瞬间极端趋近于 $(1, 0, 0, \dots)$（进入饱和区），导致反向传播的梯度几乎全变成 $0$（<code>making the gradients small</code>）！</li>
+                <li><strong>看老师用红笔划掉 $\sqrt{d/\cancel{h}}$ 里的 <code>/h</code></strong>：这页课件原本是给多头注意力（共 $h$ 个头、每头维度 $d_k = d/h$）写的公式，但老师讲到这里时<strong>还没引入多头 $h$</strong>，所以特意把 <code>/h</code> 涂掉，提醒你：<strong>单头注意力</strong>除以 $\sqrt{d}$，等到后面切分成 $h$ 个头（<strong>多头注意力</strong>）时，每个头维度变成 $d_k = d/h$，就改除以 $\sqrt{d_k} = \sqrt{d/h}$！</li>
+                <li><strong>对照下方两行公式</strong>：上式是没有缩放的原始点积 $\softmax(XQ_\ell K_\ell^\top X^\top)XV_\ell$；下式加上缩放分母 $\sqrt{d/h}$ 后，就把点积方差重新拉回 $1$，让 $\softmax$ 落在梯度健康的区间里稳定训练！</li>
+              </ol>
             </div>
 
             <div class="box def">
@@ -121,11 +126,15 @@
             </div>
 
             <figure class="fig">
-              <img src="../assets/figs/lec15/p053.png" alt="Multi-Head Attention 多头拼接再乘 WO 矩阵流图解" loading="lazy">
-              <figcaption><strong>图 7：多头注意力矩阵流（Illustrated Transformer）——不同头各司其职捕捉句法、指代与语义关系</strong> <span class="src">Lec15 P53</span></figcaption>
+              <img src="../assets/figs/lec15/p053.png" alt="多头注意力在中文句子峨眉山的猴子和英文句子 The animal didn't cross the street 上的注意力权重连线可视化" loading="lazy">
+              <figcaption><strong>图 7：多头注意力（Multi-Head）可视化——不同颜色的头在句中各盯各的关键词（左：中文“它”指代；右：英文 <code>it</code> 指代）</strong> <span class="src">Lec15 P53</span></figcaption>
             </figure>
             <div class="fig-explain">
-              <strong>逐图精讲（图 7）：</strong>为什么要把 $d$ 维切分成多个头，而不是只用 1 个大头？因为现实句子的依赖关系是<strong>多维度</strong>的！比如预测 “The capital of France is ___” 时，一个头可以专门盯住国家名 <code>France</code>，另一个头专门盯住关键词 <code>capital</code>，各自算出子空间注意力后再拼起来乘以 $W_O$ 汇总，就能稳稳输出 <code>Paris</code>！
+              <strong>逐图精讲（图 7）：</strong>为什么要把 $d$ 维切分成多个头，而不是只用 1 个大头？直接看图里<strong>顶部那排彩色小方块</strong>（每一种颜色代表 1 个独立的注意力头，连线越深粗表示注意力权重越大）：
+              <ul>
+                <li><strong>左图（“峨眉山的猴子在吃香蕉因为它很饿”）</strong>：当模型读到代词<strong>“它”</strong>时，不同颜色的头分工明确——有的头重点连向<strong>“猴子”</strong>（找回主语指代），有的头连向<strong>“吃 / 香蕉”</strong>（关联动作背景），有的头连向<strong>“很饿”</strong>（结合因果状态）；</li>
+                <li><strong>右图（<code>The animal didn't cross the street because it was too tired</code>）</strong>：上右图只看 <strong>1 个橙色头</strong>时，<code>it</code> 几乎全部盯住了 <code>The animal</code>（解决指代）；下右图把 <strong>8 个彩色头</strong>全部叠在一起看，橙色头盯 <code>animal</code>、绿色头盯 <code>tired</code>、粉色头盯 <code>cross</code>——每个头各司其职捕捉句法、指代与语义关系，最后横向拼接再乘融合矩阵 $W_O \in \R^{d\times d}$ 输出！</li>
+              </ul>
             </div>
 
             <figure class="fig">
